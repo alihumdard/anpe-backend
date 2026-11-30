@@ -1,0 +1,161 @@
+<?php
+
+use App\Services\DocumentService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
+
+/*
+|--------------------------------------------------------------------------
+| ANPE API — /api/v1
+|--------------------------------------------------------------------------
+|
+| Milestone 1 establishes the versioned prefix, the reference-data endpoints
+| the frontend already calls, and the authenticated user route. The business
+| endpoints land in M2–M5; their paths are already fixed by the frontend's
+| services layer, which was written against this contract.
+|
+*/
+
+Route::prefix('v1')->group(function () {
+    // Confirms the API, the database and the seeded reference data are live.
+    Route::get('/health', function () {
+        return response()->json([
+            'status' => 'ok',
+            'service' => 'ANPE API',
+            'version' => 'v1',
+            'database' => [
+                'connection' => config('database.default'),
+                'name' => DB::connection()->getDatabaseName(),
+                'tables' => count(DB::select(
+                    "SELECT tablename FROM pg_tables WHERE schemaname='public'"
+                )),
+            ],
+            'reference_data' => [
+                'regions' => DB::table('regions')->count(),
+                'sectors' => DB::table('sectors')->count(),
+                'qualification_levels' => DB::table('qualification_levels')->count(),
+                'contract_types' => DB::table('contract_types')->count(),
+                'visa_workflow_steps' => DB::table('visa_workflow_steps')->count(),
+            ],
+        ]);
+    });
+
+    /*
+     * Reference data. These feed the filter controls the frontend already
+     * renders, so they return the same shapes config/ holds today.
+     */
+    Route::get('/reference/regions', fn () => response()->json([
+        'data' => DB::table('regions')->orderBy('nom')->get(['code', 'nom']),
+    ]));
+
+    Route::get('/reference/sectors', fn () => response()->json([
+        'data' => DB::table('sectors')->orderBy('nom')->get(['code', 'nom']),
+    ]));
+
+    Route::get('/reference/qualification-levels', fn () => response()->json([
+        'data' => DB::table('qualification_levels')->orderBy('rang')->get(['code', 'nom', 'rang']),
+    ]));
+
+    Route::get('/reference/contract-types', fn () => response()->json([
+        'data' => DB::table('contract_types')->orderBy('id')->get(['code', 'nom']),
+    ]));
+
+    // The administrator-configurable matching weights (§9.3). The total is
+    // returned so a client can show, and enforce, the 100 % rule.
+    Route::get('/admin/matching', fn () => response()->json([
+        'data' => [
+            'ponderations' => DB::table('matching_weights')->pluck('poids', 'critere'),
+            'total' => (int) DB::table('matching_weights')->sum('poids'),
+        ],
+    ]));
+
+    // The configurable work-visa circuit (§9.5).
+    Route::get('/admin/visa-workflow', fn () => response()->json([
+        'data' => [
+            'etapes' => DB::table('visa_workflow_steps')
+                ->orderBy('ordre')
+                ->get(['ordre', 'code', 'libelle', 'acteur', 'delai_jours', 'automatique']),
+            'documents_requis' => DB::table('visa_required_documents')
+                ->orderBy('id')
+                ->get(['code', 'libelle', 'obligatoire']),
+        ],
+    ]));
+
+    // The permission matrix (§5.3), grouped by permission.
+    Route::get('/admin/roles', fn () => response()->json([
+        'data' => DB::table('role_permissions')
+            ->orderBy('permission')
+            ->get(['role', 'permission', 'autorise'])
+            ->groupBy('permission')
+            ->map(fn ($rows) => $rows->pluck('autorise', 'role')),
+    ]));
+
+    /*
+     * Public verification of a generated document or an ANPE card. The token
+     * is signed, carries no personal data, and the response deliberately
+     * discloses only enough to confirm authenticity.
+     */
+    Route::get('/verification/{token}', function (string $token, DocumentService $documents) {
+        $subject = $documents->resolveToken($token);
+
+        if ($subject === null) {
+            return response()->json([
+                'data' => ['valide' => false, 'motif' => 'Code de vérification invalide.'],
+            ], 404);
+        }
+
+        $document = DB::table('generated_documents')->where('qr_token', $token)->first();
+
+        if ($document === null) {
+            return response()->json([
+                'data' => ['valide' => false, 'motif' => 'Document introuvable.'],
+            ], 404);
+        }
+
+        return response()->json([
+            'data' => [
+                'valide' => true,
+                'type' => $document->type,
+                'reference' => $document->reference,
+                'genere_at' => $document->genere_at,
+            ],
+        ]);
+    })->where('token', '.*');
+
+    // Generates one of the four templates (T1-T4) and returns its reference.
+    // Protected: only a signed-in agent may issue a document.
+    Route::middleware('auth:sanctum')->post(
+        '/documents/{type}',
+        function (Request $request, string $type, DocumentService $documents) {
+            $payload = $request->validate([
+                'donnees' => ['required', 'array'],
+                'visa_application_id' => ['nullable', 'integer'],
+            ]);
+
+            $result = $documents->generate(
+                $type,
+                $payload['donnees'],
+                $payload['visa_application_id'] ?? null,
+            );
+
+            return response()->json(['data' => $result], 201);
+        },
+    );
+
+    // Streams a generated PDF from the private disk.
+    Route::middleware('auth:sanctum')->get('/documents/{reference}/fichier', function (string $reference) {
+        $document = DB::table('generated_documents')->where('reference', $reference)->first();
+
+        abort_if($document === null, 404, 'Document introuvable.');
+
+        return Storage::disk('local')->download($document->chemin, basename($document->chemin));
+    })->where('reference', '.*');
+
+    // Sanctum-protected: the signed-in user. Business endpoints will sit
+    // behind this same middleware.
+    Route::middleware('auth:sanctum')->get('/me', fn (Request $request) => response()->json([
+        'data' => $request->user(),
+    ]));
+});
