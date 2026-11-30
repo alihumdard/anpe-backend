@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\JobOfferController;
 use App\Services\DocumentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -152,6 +153,28 @@ Route::prefix('v1')->group(function () {
 
         return Storage::disk('local')->download($document->chemin, basename($document->chemin));
     })->where('reference', '.*');
+
+    /*
+     |----------------------------------------------------------------------
+     | Offers
+     |----------------------------------------------------------------------
+     |
+     | The public listing is a separate action from the staff listing, so no
+     | filter mistake can put a draft offer on the public site.
+     */
+    Route::get('/offers/public', [JobOfferController::class, 'publicIndex']);
+    Route::get('/offers/facets', [JobOfferController::class, 'facets']);
+    Route::get('/offers/{reference}/similar', [JobOfferController::class, 'similar']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/offers', [JobOfferController::class, 'index']);
+        Route::post('/offers', [JobOfferController::class, 'store']);
+        Route::patch('/offers/{reference}/status', [JobOfferController::class, 'changeStatus']);
+        Route::patch('/offers/{reference}', [JobOfferController::class, 'update']);
+    });
+
+    // Declared last: a literal segment above must win over this wildcard.
+    Route::get('/offers/{reference}', [JobOfferController::class, 'show']);
 
     // Sanctum-protected: the signed-in user. Business endpoints will sit
     // behind this same middleware.
