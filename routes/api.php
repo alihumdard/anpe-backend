@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\JobOfferController;
+use App\Http\Controllers\Api\V1\ValidationController;
 use App\Services\DocumentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -175,6 +177,21 @@ Route::prefix('v1')->group(function () {
 
     // Declared last: a literal segment above must win over this wildcard.
     Route::get('/offers/{reference}', [JobOfferController::class, 'show']);
+
+    /*
+     |----------------------------------------------------------------------
+     | Applications and the validation queue
+     |----------------------------------------------------------------------
+     */
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/applications', [ApplicationController::class, 'index']);
+        Route::get('/applications/{reference}', [ApplicationController::class, 'show']);
+        Route::patch('/applications/{reference}/status', [ApplicationController::class, 'changeStatus']);
+
+        Route::get('/validation/counts', [ValidationController::class, 'counts']);
+        Route::get('/validation', [ValidationController::class, 'index']);
+        Route::patch('/validation/{reference}', [ValidationController::class, 'decide']);
+    });
 
     // Sanctum-protected: the signed-in user. Business endpoints will sit
     // behind this same middleware.

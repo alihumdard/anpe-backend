@@ -10,14 +10,15 @@ class ApplicationStatusHistory extends Model
 {
     protected $table = 'application_status_history';
 
-    public $timestamps = false;
-
     protected $guarded = ['id'];
-
-    protected $casts = ['effectue_at' => 'datetime'];
 
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class);
+    }
+
+    public function author(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'auteur_id');
     }
 }

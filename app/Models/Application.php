@@ -17,6 +17,13 @@ class Application extends Model
 {
     protected $guarded = ['id'];
 
+    protected $casts = [
+        // A JSON column: without the cast, Eloquent hands the raw array to PDO.
+        'score_detail' => 'array',
+        'date_candidature' => 'datetime',
+        'entretien_at' => 'datetime',
+    ];
+
     public function jobSeeker(): BelongsTo
     {
         return $this->belongsTo(JobSeeker::class);
