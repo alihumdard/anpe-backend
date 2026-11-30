@@ -1,0 +1,435 @@
+erDiagram
+    activation_codes {
+        int id PK
+        int user_id FK
+        string code_hash
+        datetime expires_at
+        datetime used_at "nullable"
+        int created_by FK "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    anpe_cards {
+        int id PK
+        int job_seeker_id FK
+        string numero
+        text qr_token
+        string statut
+        date date_emission
+        date date_expiration
+        text motif "nullable"
+        string pdf_chemin "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    application_status_history {
+        int id PK
+        int application_id FK
+        string statut
+        int auteur_id FK "nullable"
+        text commentaire "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    applications {
+        int id PK
+        string reference
+        int job_offer_id FK
+        int job_seeker_id FK
+        string statut
+        int score "nullable"
+        json score_detail "nullable"
+        datetime date_candidature
+        datetime entretien_at "nullable"
+        string entretien_lieu "nullable"
+        string entretien_type "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    audit_logs {
+        int id PK
+        int user_id FK "nullable"
+        string utilisateur "nullable"
+        string role "nullable"
+        string action
+        string module
+        string entite "nullable"
+        json valeurs_avant "nullable"
+        json valeurs_apres "nullable"
+        string adresse_ip "nullable"
+        string resultat
+        string criticite
+        datetime effectue_at
+        datetime created_at "nullable"
+    }
+    contract_types {
+        int id PK
+        string code
+        string nom
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    cv_educations {
+        int id PK
+        int job_seeker_id FK
+        string diplome
+        string etablissement
+        int annee_debut
+        int annee_fin "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    cv_experiences {
+        int id PK
+        int job_seeker_id FK
+        string poste
+        string entreprise
+        date date_debut
+        date date_fin "nullable"
+        text description "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    cv_languages {
+        int id PK
+        int job_seeker_id FK
+        string nom
+        string niveau
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    cv_skills {
+        int id PK
+        int job_seeker_id FK
+        int skill_id FK "nullable"
+        string nom
+        string niveau
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    daily_agent_reports {
+        int id PK
+        int user_id FK
+        date date_rapport
+        int comptes_valides
+        int offres_validees
+        int dossiers_traites
+        int autres_actions
+        string delai_moyen "nullable"
+        text observations "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    documents {
+        int id PK
+        int job_seeker_id FK "nullable"
+        string type
+        string fichier
+        string chemin
+        int taille_ko
+        string statut
+        text motif "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    employer_users {
+        int id PK
+        int employer_id FK
+        int user_id FK
+        string role_entreprise
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    employers {
+        int id PK
+        string identifiant_employeur
+        string raison_sociale
+        string rccm "nullable"
+        string nif "nullable"
+        int sector_id FK "nullable"
+        int region_id FK "nullable"
+        string adresse "nullable"
+        string telephone "nullable"
+        string site_web "nullable"
+        string statut
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+        datetime deleted_at "nullable"
+    }
+    generated_documents {
+        int id PK
+        string reference
+        int visa_application_id FK "nullable"
+        string type
+        string chemin
+        text qr_token
+        datetime genere_at
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    job_offer_skills {
+        int id PK
+        int job_offer_id FK
+        int skill_id FK "nullable"
+        string nom
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    job_offers {
+        int id PK
+        string reference
+        int employer_id FK
+        string intitule
+        int sector_id FK "nullable"
+        int region_id FK "nullable"
+        int contract_type_id FK "nullable"
+        int qualification_level_id FK "nullable"
+        string lieu "nullable"
+        int nombre_postes
+        int salaire_min "nullable"
+        int salaire_max "nullable"
+        string experience "nullable"
+        text description "nullable"
+        json missions "nullable"
+        json profil_recherche "nullable"
+        string statut
+        datetime date_publication "nullable"
+        date date_limite "nullable"
+        int valide_par FK "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+        datetime deleted_at "nullable"
+    }
+    job_seekers {
+        int id PK
+        int user_id FK
+        string identifiant_anpe
+        string nin "nullable"
+        date date_naissance "nullable"
+        string sexe "nullable"
+        int region_id FK "nullable"
+        int sector_id FK "nullable"
+        int qualification_level_id FK "nullable"
+        string metier "nullable"
+        string experience "nullable"
+        text profil_resume "nullable"
+        string disponibilite "nullable"
+        int completude
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+        datetime deleted_at "nullable"
+    }
+    login_sessions {
+        int id PK
+        int user_id FK
+        string adresse_ip "nullable"
+        string user_agent "nullable"
+        datetime connecte_at
+        datetime deconnecte_at "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    match_scores {
+        int id PK
+        int job_seeker_id FK
+        int job_offer_id FK
+        int score
+        json detail
+        datetime calcule_at
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    matching_weights {
+        int id PK
+        string critere
+        int poids
+        int modifie_par FK "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    offices {
+        int id PK
+        int region_id FK
+        string nom
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    qualification_levels {
+        int id PK
+        string code
+        string nom
+        int rang
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    regions {
+        int id PK
+        string code
+        string nom
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    role_permissions {
+        int id PK
+        string role
+        string permission
+        bool autorise
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    sectors {
+        int id PK
+        string code
+        string nom
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    skills {
+        int id PK
+        string nom
+        int sector_id FK "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    user_activity {
+        int id PK
+        int user_id FK
+        string type
+        string libelle
+        text detail "nullable"
+        datetime effectue_at
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    users {
+        int id PK
+        string name
+        string email
+        datetime email_verified_at "nullable"
+        string password
+        string remember_token "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+        string role
+        int region_id FK "nullable"
+        int office_id FK "nullable"
+        string telephone "nullable"
+        string statut
+        string matricule "nullable"
+        datetime derniere_activite_at "nullable"
+        datetime heure_connexion "nullable"
+        datetime heure_deconnexion "nullable"
+        datetime deleted_at "nullable"
+    }
+    visa_applications {
+        int id PK
+        string reference
+        int employer_id FK
+        string travailleur_nom
+        string travailleur_prenom
+        string nationalite
+        date date_naissance
+        string passeport
+        string poste
+        string type_contrat
+        int duree_mois
+        string statut
+        int etape_courante_id FK "nullable"
+        datetime date_depot
+        date date_reponse_attendue "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+        datetime deleted_at "nullable"
+    }
+    visa_documents {
+        int id PK
+        int visa_application_id FK
+        int visa_required_document_id FK "nullable"
+        string type
+        string fichier "nullable"
+        string chemin "nullable"
+        string statut
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    visa_required_documents {
+        int id PK
+        string code
+        string libelle
+        bool obligatoire
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    visa_step_actions {
+        int id PK
+        int visa_application_id FK
+        int visa_workflow_step_id FK
+        string etat
+        string action "nullable"
+        int acteur_id FK "nullable"
+        text commentaire "nullable"
+        datetime effectue_at "nullable"
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+    visa_workflow_steps {
+        int id PK
+        int ordre
+        string code
+        string libelle
+        string acteur
+        int delai_jours "nullable"
+        bool automatique
+        bool obligatoire
+        datetime created_at "nullable"
+        datetime updated_at "nullable"
+    }
+
+    applications ||--|{ application_status_history : "application"
+    contract_types ||--o{ job_offers : "contract_type"
+    employers ||--|{ employer_users : "employer"
+    employers ||--|{ job_offers : "employer"
+    employers ||--|{ visa_applications : "employer"
+    job_offers ||--|{ applications : "job_offer"
+    job_offers ||--|{ job_offer_skills : "job_offer"
+    job_offers ||--|{ match_scores : "job_offer"
+    job_seekers ||--|{ anpe_cards : "job_seeker"
+    job_seekers ||--|{ applications : "job_seeker"
+    job_seekers ||--|{ cv_educations : "job_seeker"
+    job_seekers ||--|{ cv_experiences : "job_seeker"
+    job_seekers ||--|{ cv_languages : "job_seeker"
+    job_seekers ||--|{ cv_skills : "job_seeker"
+    job_seekers ||--o{ documents : "job_seeker"
+    job_seekers ||--|{ match_scores : "job_seeker"
+    offices ||--o{ users : "office"
+    qualification_levels ||--o{ job_offers : "qualification_level"
+    qualification_levels ||--o{ job_seekers : "qualification_level"
+    regions ||--o{ employers : "region"
+    regions ||--o{ job_offers : "region"
+    regions ||--o{ job_seekers : "region"
+    regions ||--|{ offices : "region"
+    regions ||--o{ users : "region"
+    sectors ||--o{ employers : "sector"
+    sectors ||--o{ job_offers : "sector"
+    sectors ||--o{ job_seekers : "sector"
+    sectors ||--o{ skills : "sector"
+    skills ||--o{ cv_skills : "skill"
+    skills ||--o{ job_offer_skills : "skill"
+    users ||--|{ activation_codes : "user"
+    users ||--o{ activation_codes : "created_by"
+    users ||--o{ application_status_history : "auteur"
+    users ||--o{ audit_logs : "user"
+    users ||--|{ daily_agent_reports : "user"
+    users ||--|{ employer_users : "user"
+    users ||--o{ job_offers : "valide_par"
+    users ||--|{ job_seekers : "user"
+    users ||--|{ login_sessions : "user"
+    users ||--o{ matching_weights : "modifie_par"
+    users ||--|{ user_activity : "user"
+    users ||--o{ visa_step_actions : "acteur"
+    visa_applications ||--o{ generated_documents : "visa_application"
+    visa_applications ||--|{ visa_documents : "visa_application"
+    visa_applications ||--|{ visa_step_actions : "visa_application"
+    visa_required_documents ||--o{ visa_documents : "visa_required_document"
+    visa_workflow_steps ||--o{ visa_applications : "etape_courante"
+    visa_workflow_steps ||--|{ visa_step_actions : "visa_workflow_step"
