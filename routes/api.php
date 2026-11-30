@@ -1,7 +1,10 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ApplicationController;
+use App\Http\Controllers\Api\V1\EmployerController;
 use App\Http\Controllers\Api\V1\JobOfferController;
+use App\Http\Controllers\Api\V1\JobSeekerController;
+use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\ValidationController;
 use App\Services\DocumentService;
 use Illuminate\Http\Request;
@@ -191,6 +194,25 @@ Route::prefix('v1')->group(function () {
         Route::get('/validation/counts', [ValidationController::class, 'counts']);
         Route::get('/validation', [ValidationController::class, 'index']);
         Route::patch('/validation/{reference}', [ValidationController::class, 'decide']);
+    });
+
+    /*
+     |----------------------------------------------------------------------
+     | People and statistics
+     |----------------------------------------------------------------------
+     */
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/me/job-seeker', [JobSeekerController::class, 'me']);
+        Route::get('/me/employer', [EmployerController::class, 'me']);
+
+        Route::get('/job-seekers', [JobSeekerController::class, 'index']);
+        Route::get('/job-seekers/{identifier}/dashboard', [JobSeekerController::class, 'dashboard']);
+        Route::get('/job-seekers/{identifier}', [JobSeekerController::class, 'show']);
+
+        Route::get('/employers/{identifier}/dashboard', [EmployerController::class, 'dashboard']);
+        Route::get('/employers/{identifier}/users', [EmployerController::class, 'users']);
+
+        Route::get('/stats/dashboard', [StatsController::class, 'dashboard']);
     });
 
     // Sanctum-protected: the signed-in user. Business endpoints will sit
