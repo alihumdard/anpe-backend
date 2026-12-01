@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ApplicationController;
+use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\EmployerController;
 use App\Http\Controllers\Api\V1\JobOfferController;
 use App\Http\Controllers\Api\V1\JobSeekerController;
@@ -213,6 +214,23 @@ Route::prefix('v1')->group(function () {
         Route::get('/employers/{identifier}/users', [EmployerController::class, 'users']);
 
         Route::get('/stats/dashboard', [StatsController::class, 'dashboard']);
+    });
+
+    /*
+     |----------------------------------------------------------------------
+     | Authentication
+     |----------------------------------------------------------------------
+     |
+     | Bearer tokens, not session cookies: the frontend is a separate origin
+     | holding its session in localStorage.
+     */
+    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/activate', [AuthController::class, 'activate']);
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::get('/auth/me', [AuthController::class, 'me']);
     });
 
     // Sanctum-protected: the signed-in user. Business endpoints will sit

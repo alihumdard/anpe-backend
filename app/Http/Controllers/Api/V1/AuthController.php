@@ -1,0 +1,205 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\JobSeeker;
+use App\Models\Region;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Sign in, registration and activation.
+ *
+ * Tokens rather than session cookies: the frontend is a separate origin and
+ * keeps its session in localStorage, so a bearer token is what it can
+ * actually hold.
+ */
+class AuthController extends Controller
+{
+    public function login(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = User::where('email', $data['email'])->first();
+
+        if ($user === null || ! Hash::check($data['password'], $user->password)) {
+            // One message for both cases, so the response cannot be used to
+            // discover which addresses have accounts.
+            throw ValidationException::withMessages([
+                'email' => ['Identifiants incorrects.'],
+            ]);
+        }
+
+        if ($user->statut !== 'valide') {
+            throw ValidationException::withMessages([
+                'email' => ['Ce compte est en attente de validation.'],
+            ]);
+        }
+
+        $user->forceFill([
+            'derniere_activite_at' => now(),
+            'heure_connexion' => now(),
+        ])->save();
+
+        return response()->json([
+            'data' => [
+                'token' => $user->createToken('web')->plainTextToken,
+                'user' => $this->present($user),
+            ],
+        ]);
+    }
+
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()?->currentAccessToken()?->delete();
+        $request->user()?->forceFill(['heure_deconnexion' => now()])->save();
+
+        return response()->json(['data' => ['message' => 'Déconnecté.']]);
+    }
+
+    /** The signed-in user, for restoring a session on reload. */
+    public function me(Request $request): JsonResponse
+    {
+        return response()->json(['data' => $this->present($request->user())]);
+    }
+
+    /**
+     * Registration. The account is created awaiting validation: a counsellor
+     * decides, not the form.
+     */
+    public function register(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'nom' => ['required', 'string', 'max:120'],
+            'prenom' => ['required', 'string', 'max:120'],
+            'email' => ['required', 'email', 'unique:users,email'],
+            'telephone' => ['nullable', 'string', 'max:32'],
+            'password' => ['required', 'string', 'min:8'],
+            'region_code' => ['required', 'string', 'exists:regions,code'],
+            'role' => ['required', 'in:demandeur,employeur'],
+        ]);
+
+        $regionId = Region::where('code', $data['region_code'])->value('id');
+
+        $user = DB::transaction(function () use ($data, $regionId) {
+            $user = User::create([
+                'name' => trim($data['prenom'] . ' ' . $data['nom']),
+                'email' => $data['email'],
+                'telephone' => $data['telephone'] ?? null,
+                'password' => $data['password'],
+                'role' => $data['role'],
+                'statut' => 'en_attente',
+                'region_id' => $regionId,
+            ]);
+
+            if ($data['role'] === 'demandeur') {
+                JobSeeker::create([
+                    'user_id' => $user->id,
+                    'identifiant_anpe' => $this->nextSeekerIdentifier(),
+                    'region_id' => $regionId,
+                    'completude' => 20,
+                ]);
+            }
+
+            return $user;
+        });
+
+        return response()->json(['data' => $this->present($user)], 201);
+    }
+
+    /**
+     * Activates an account created by an agent, using a single-use code.
+     *
+     * Only the hash is stored, so a leaked database does not hand out working
+     * codes, and the code is spent whether or not it is reused.
+     */
+    public function activate(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'code' => ['required', 'string'],
+            'password' => ['required', 'string', 'min:8'],
+        ]);
+
+        $user = User::where('email', $data['email'])->first();
+        abort_if($user === null, 404, 'Compte introuvable.');
+
+        $row = DB::table('activation_codes')
+            ->where('user_id', $user->id)
+            ->whereNull('used_at')
+            ->where('expires_at', '>', now())
+            ->orderByDesc('id')
+            ->first();
+
+        if ($row === null || ! Hash::check($data['code'], $row->code_hash)) {
+            throw ValidationException::withMessages([
+                'code' => ['Code invalide ou expiré.'],
+            ]);
+        }
+
+        DB::transaction(function () use ($row, $user, $data) {
+            DB::table('activation_codes')->where('id', $row->id)->update([
+                'used_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            $user->forceFill([
+                'password' => Hash::make($data['password']),
+                'statut' => 'valide',
+                'email_verified_at' => now(),
+            ])->save();
+        });
+
+        return response()->json([
+            'data' => [
+                'token' => $user->createToken('web')->plainTextToken,
+                'user' => $this->present($user),
+            ],
+        ]);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function present(?User $user): ?array
+    {
+        if ($user === null) {
+            return null;
+        }
+
+        $parts = preg_split('/\s+/', trim((string) $user->name)) ?: [];
+        $seeker = JobSeeker::where('user_id', $user->id)->first();
+        $employer = DB::table('employer_users')
+            ->join('employers', 'employers.id', '=', 'employer_users.employer_id')
+            ->where('employer_users.user_id', $user->id)
+            ->value('employers.identifiant_employeur');
+
+        return [
+            'userId' => (string) $user->id,
+            'prenom' => $parts[0] ?? '',
+            'nom' => count($parts) > 1 ? implode(' ', array_slice($parts, 1)) : '',
+            'email' => $user->email,
+            'role' => $user->role,
+            'statut' => $user->statut,
+            // null means national scope, which is what the frontend expects.
+            'regionCode' => $user->region?->code,
+            'bureau' => $user->office?->nom,
+            'publicId' => $seeker?->identifiant_anpe ?? $employer,
+        ];
+    }
+
+    private function nextSeekerIdentifier(): string
+    {
+        $year = now()->year;
+        $count = JobSeeker::whereYear('created_at', $year)->count();
+
+        return sprintf('ANPE-NE-%d-%06d', $year, $count + 1);
+    }
+}
