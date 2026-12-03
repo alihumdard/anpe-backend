@@ -26,12 +26,18 @@ it('describes the visa circuit as seven steps over fifteen days', function () {
 });
 
 it('reserves agent account management to the administrator', function () {
-    $roles = $this->getJson('/api/v1/admin/roles')->assertOk()
-        ->json('data.gerer_comptes_agents');
+    $data = $this->getJson('/api/v1/admin/roles')->assertOk()->json('data');
 
-    expect($roles['administrateur'])->toBeTrue();
+    // The screen reads the roles and one row per permission.
+    expect($data['roles'])->toHaveCount(7);
+    expect($data['features'])->toHaveCount(8);
+
+    $feature = collect($data['features'])
+        ->firstWhere('feature', 'gerer_comptes_agents');
+
+    expect($feature['roles']['administrateur'])->toBeTrue();
     foreach (['directeur', 'conseiller', 'agent_visas', 'demandeur', 'employeur'] as $role) {
-        expect($roles[$role])->toBeFalse();
+        expect($feature['roles'][$role])->toBeFalse();
     }
 });
 

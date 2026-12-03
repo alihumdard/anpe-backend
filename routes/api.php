@@ -90,14 +90,41 @@ Route::prefix('v1')->group(function () {
         ],
     ]));
 
-    // The permission matrix (§5.3), grouped by permission.
-    Route::get('/admin/roles', fn () => response()->json([
-        'data' => DB::table('role_permissions')
+    /*
+     * The permission matrix (section 5.3).
+     *
+     * Shaped as the administration screen reads it: the roles with their
+     * headcounts, and one row per permission. Grouped by permission alone,
+     * the screen was left to count the accounts itself.
+     */
+    Route::get('/admin/roles', function () {
+        $counts = DB::table('users')
+            ->whereNull('deleted_at')
+            ->groupBy('role')
+            ->selectRaw('role, count(*) as total')
+            ->pluck('total', 'role');
+
+        $rows = DB::table('role_permissions')
             ->orderBy('permission')
-            ->get(['role', 'permission', 'autorise'])
-            ->groupBy('permission')
-            ->map(fn ($rows) => $rows->pluck('autorise', 'role')),
-    ]));
+            ->get(['role', 'permission', 'autorise']);
+
+        return response()->json([
+            'data' => [
+                'roles' => $rows->pluck('role')->unique()->values()
+                    ->map(fn ($role) => [
+                        'role' => $role,
+                        'utilisateurs' => (int) ($counts[$role] ?? 0),
+                    ]),
+                'features' => $rows->groupBy('permission')
+                    ->map(fn ($group, $permission) => [
+                        'feature' => $permission,
+                        'roles' => $group->pluck('autorise', 'role')
+                            ->map(fn ($value) => (bool) $value),
+                    ])
+                    ->values(),
+            ],
+        ]);
+    });
 
     /*
      * Public verification of a generated document or an ANPE card. The token
