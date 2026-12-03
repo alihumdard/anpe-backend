@@ -1,7 +1,11 @@
 <?php
 
 use App\Http\Controllers\Api\V1\ApplicationController;
+use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\StaffAccountController;
+use App\Http\Controllers\Api\V1\SupervisionController;
+use App\Http\Controllers\Api\V1\VisaController;
 use App\Http\Controllers\Api\V1\EmployerController;
 use App\Http\Controllers\Api\V1\JobOfferController;
 use App\Http\Controllers\Api\V1\JobSeekerController;
@@ -258,6 +262,38 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);
+    });
+
+    /*
+     |----------------------------------------------------------------------
+     | Supervision, audit and staff accounts
+     |----------------------------------------------------------------------
+     */
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/supervision/summary', [SupervisionController::class, 'summary']);
+        Route::get('/supervision/agents/{matricule}/report', [SupervisionController::class, 'report']);
+        Route::get('/supervision/agents', [SupervisionController::class, 'agents']);
+
+        Route::get('/admin/audit/summary', [AuditController::class, 'summary']);
+        Route::get('/admin/audit', [AuditController::class, 'index']);
+
+        Route::get('/admin/users/summary', [StaffAccountController::class, 'summary']);
+        Route::get('/admin/users', [StaffAccountController::class, 'index']);
+        Route::post('/admin/users', [StaffAccountController::class, 'store']);
+        Route::post('/admin/users/{matricule}/activation-code', [StaffAccountController::class, 'activationCode']);
+        Route::patch('/admin/users/{matricule}', [StaffAccountController::class, 'update']);
+    });
+
+    /*
+     |----------------------------------------------------------------------
+     | Work visas
+     |----------------------------------------------------------------------
+     */
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/visas', [VisaController::class, 'index']);
+        Route::post('/visas', [VisaController::class, 'store']);
+        Route::patch('/visas/{reference}/actions', [VisaController::class, 'act']);
+        Route::get('/visas/{reference}', [VisaController::class, 'show']);
     });
 
     // Sanctum-protected: the signed-in user. Business endpoints will sit
