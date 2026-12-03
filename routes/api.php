@@ -240,6 +240,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('/job-seekers', [JobSeekerController::class, 'index']);
         Route::get('/job-seekers/{identifier}/dashboard', [JobSeekerController::class, 'dashboard']);
+        Route::get('/job-seekers/{identifier}/recommended-offers', [JobSeekerController::class, 'recommendedOffers']);
         Route::get('/job-seekers/{identifier}', [JobSeekerController::class, 'show']);
 
         Route::get('/employers/{identifier}/dashboard', [EmployerController::class, 'dashboard']);

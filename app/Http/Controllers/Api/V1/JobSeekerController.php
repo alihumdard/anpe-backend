@@ -9,6 +9,7 @@ use App\Http\Resources\JobSeekerResource;
 use App\Models\Application;
 use App\Models\JobOffer;
 use App\Models\JobSeeker;
+use App\Services\MatchingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -129,6 +130,59 @@ class JobSeekerController extends Controller
                 'offres_recommandees' => $recommended->count(),
                 'dernieres_candidatures' => ApplicationResource::collection($latest)->resolve(),
                 'offres' => JobOfferResource::collection($recommended)->resolve(),
+            ],
+        ]);
+    }
+
+    /**
+     * Offers scored against this seeker's profile (U1).
+     *
+     * Scored on read rather than stored: a profile or an offer may have
+     * changed since, and a stale score shown beside a live offer would be
+     * worse than none.
+     */
+    public function recommendedOffers(
+        Request $request,
+        string $identifier,
+        MatchingService $matching,
+    ): JsonResponse {
+        $seeker = JobSeeker::where('identifiant_anpe', $identifier)->firstOrFail();
+
+        $offers = JobOffer::with([
+            'employer.sector', 'sector', 'region', 'contractType',
+            'qualificationLevel', 'skills',
+        ])
+            ->withCount('applications')
+            ->published()
+            ->get();
+
+        $scored = $offers
+            ->map(function (JobOffer $offer) use ($matching, $seeker) {
+                $result = $matching->score($seeker, $offer);
+
+                return [
+                    ...(new JobOfferResource($offer))->resolve(),
+                    'score' => $result['score'],
+                    'score_detail' => $result['detail'],
+                ];
+            })
+            ->sortByDesc('score')
+            ->values();
+
+        $perPage = min(max((int) $request->integer('per_page', 10), 1), 100);
+        $page = max((int) $request->integer('page', 1), 1);
+
+        return response()->json([
+            'data' => $scored->forPage($page, $perPage)->values(),
+            'links' => ['first' => null, 'last' => null, 'prev' => null, 'next' => null],
+            'meta' => [
+                'current_page' => $page,
+                'from' => $scored->isEmpty() ? null : (($page - 1) * $perPage) + 1,
+                'last_page' => max((int) ceil($scored->count() / $perPage), 1),
+                'path' => $request->url(),
+                'per_page' => $perPage,
+                'to' => min($page * $perPage, $scored->count()) ?: null,
+                'total' => $scored->count(),
             ],
         ]);
     }
