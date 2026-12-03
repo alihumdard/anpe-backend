@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
+use App\Http\Controllers\Api\V1\CardController;
 use App\Http\Controllers\Api\V1\StaffAccountController;
 use App\Http\Controllers\Api\V1\SupervisionController;
 use App\Http\Controllers\Api\V1\VisaController;
@@ -294,6 +295,22 @@ Route::prefix('v1')->group(function () {
         Route::post('/visas', [VisaController::class, 'store']);
         Route::patch('/visas/{reference}/actions', [VisaController::class, 'act']);
         Route::get('/visas/{reference}', [VisaController::class, 'show']);
+    });
+
+    /*
+     |----------------------------------------------------------------------
+     | ANPE cards
+     |----------------------------------------------------------------------
+     */
+    // Public: answers by card number or by the token a QR carries, and
+    // discloses no personal data beyond a given name and an initial.
+    Route::get('/verify/{identifier}', [CardController::class, 'verify'])
+        ->where('identifier', '.*');
+
+    Route::middleware('auth:sanctum')->group(function () {
+        Route::get('/cards', [CardController::class, 'index']);
+        Route::post('/cards', [CardController::class, 'store']);
+        Route::patch('/cards/{numero}', [CardController::class, 'update']);
     });
 
     // Sanctum-protected: the signed-in user. Business endpoints will sit
