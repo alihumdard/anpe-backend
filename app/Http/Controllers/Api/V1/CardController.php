@@ -180,10 +180,20 @@ class CardController extends Controller
             'numero' => $card->numero,
             'titulaire' => trim(($seeker?->user?->name ?? '')),
             'region' => $seeker?->region?->nom ?? '',
-            'date_naissance' => $seeker?->date_naissance,
-            'date_emission' => $card->date_emission,
-            'date_expiration' => $card->date_expiration,
-            'qualification' => $seeker?->qualificationLevel?->libelle ?? '',
+            // Dates as plain strings: a Carbon instance renders with its
+            // time, so the card read "1989-12-05 00:00:00".
+            'date_naissance' => $seeker?->date_naissance
+                ? \Illuminate\Support\Carbon::parse($seeker->date_naissance)->format('d/m/Y')
+                : '',
+            'date_emission' => $card->date_emission
+                ? \Illuminate\Support\Carbon::parse($card->date_emission)->format('d/m/Y')
+                : '',
+            'date_expiration' => $card->date_expiration
+                ? \Illuminate\Support\Carbon::parse($card->date_expiration)->format('d/m/Y')
+                : '',
+            // The column is `nom`; `libelle` does not exist, so the card's
+            // qualification row came out blank.
+            'qualification' => $seeker?->qualificationLevel?->nom ?? '',
             'agence' => 'ANPE',
         ]);
 
