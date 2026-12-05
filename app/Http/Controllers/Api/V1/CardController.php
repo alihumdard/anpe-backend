@@ -195,7 +195,7 @@ class CardController extends Controller
             // qualification row came out blank.
             'qualification' => $seeker?->qualificationLevel?->nom ?? '',
             'agence' => 'ANPE',
-        ]);
+        ], null, $card->qr_token);
 
         $document = DB::table('generated_documents')
             ->where('reference', $result['reference'])

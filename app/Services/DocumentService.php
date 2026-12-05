@@ -128,14 +128,24 @@ class DocumentService
      * @param  array<string, mixed>  $data
      * @return array{reference: string, chemin: string, qr_token: string}
      */
-    public function generate(string $type, array $data, ?int $visaApplicationId = null): array
-    {
+    /**
+     * @param string|null $qrToken A token the caller already owns, printed
+     *   instead of a fresh one. The ANPE card passes its own, so the QR on
+     *   the paper resolves through the card — one token, and revoking the
+     *   card revokes the printed copy with it.
+     */
+    public function generate(
+        string $type,
+        array $data,
+        ?int $visaApplicationId = null,
+        ?string $qrToken = null,
+    ): array {
         if (! isset(self::TEMPLATES[$type])) {
             throw new \InvalidArgumentException("Type de document inconnu : {$type}.");
         }
 
         $reference = $this->nextReference($type);
-        $token = $this->mintToken($type, $visaApplicationId ?? 0);
+        $token = $qrToken ?? $this->mintToken($type, $visaApplicationId ?? 0);
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView(self::TEMPLATES[$type], [
             ...$data,
@@ -151,12 +161,16 @@ class DocumentService
         $chemin = "documents/{$type}/{$nom}.pdf";
         Storage::disk(self::DISK)->put($chemin, $pdf->output());
 
-        DB::table('generated_documents')->insert([
+        // updateOrInsert, keyed on the token: a caller printing with its own
+        // token (the ANPE card) would otherwise collide with its last copy
+        // on the unique index the second time it was downloaded.
+        DB::table('generated_documents')->updateOrInsert([
+            'qr_token' => $token,
+        ], [
             'reference' => $reference,
             'visa_application_id' => $visaApplicationId,
             'type' => $type,
             'chemin' => $chemin,
-            'qr_token' => $token,
             'genere_at' => now(),
             'created_at' => now(),
             'updated_at' => now(),
