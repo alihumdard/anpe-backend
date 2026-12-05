@@ -31,7 +31,10 @@ class JobOfferResource extends JsonResource
             ],
             'secteur' => $this->sector?->code,
             'region_code' => $this->region?->code,
-            'lieu' => $this->lieu,
+            // `lieu` is optional and the publish form does not collect
+            // it, so an offer with none showed a location icon and nothing
+            // beside it. The region is where the post is, failing that.
+            'lieu' => $this->lieu ?: $this->region?->nom,
             'type_contrat' => $this->contractType?->code,
             'nombre_postes' => (int) $this->nombre_postes,
             'salaire_min' => $this->salaire_min,
