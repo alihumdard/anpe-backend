@@ -44,7 +44,12 @@ function makeVisa(): VisaApplication
         'type_contrat' => 'cdd',
         'duree_mois' => 24,
         'statut' => 'en_cours',
-        'etape_courante_id' => VisaWorkflowStep::orderBy('ordre')->value('id'),
+        // The agent's own step. Starting at the first one put the file on
+        // the employer's step, which the agent may not act on: only the
+        // role a step belongs to can decide it.
+        'etape_courante_id' => VisaWorkflowStep::where('acteur', 'agent_visas')
+            ->orderBy('ordre')
+            ->value('id'),
         'date_depot' => now(),
     ]);
 }
@@ -82,8 +87,13 @@ it('advances to the next step of the configured circuit', function () {
         ->patchJson('/api/v1/visas/VT-2026-00001/actions', ['action' => 'valider'])
         ->assertOk();
 
-    $second = VisaWorkflowStep::orderBy('ordre')->skip(1)->first();
-    expect($response->json('data.etape_courante'))->toBe($second->code);
+    $agentStep = VisaWorkflowStep::where('acteur', 'agent_visas')
+        ->orderBy('ordre')
+        ->first();
+    $next = VisaWorkflowStep::where('ordre', '>', $agentStep->ordre)
+        ->orderBy('ordre')
+        ->first();
+    expect($response->json('data.etape_courante'))->toBe($next->code);
     expect($response->json('data.statut'))->toBe('en_cours');
 });
 

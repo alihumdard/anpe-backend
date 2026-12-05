@@ -144,6 +144,21 @@ class VisaController extends Controller
 
         abort_if($step === null, 422, 'Ce dossier n a plus d etape en cours.');
 
+        // Only the role the step belongs to may act on it. Without this any
+        // signed-in account could drive the whole circuit: an agent could
+        // record the ministry's opinion, and a job seeker could approve a
+        // visa outright. An administrator stands in for any of them.
+        $role = $request->user()?->role;
+        $owner = $step->acteur;
+
+        abort_if(
+            $role !== 'administrateur'
+                && $owner !== 'plateforme'
+                && $role !== $owner,
+            403,
+            "Cette etape releve d'un autre acteur.",
+        );
+
         $etat = match ($data['action']) {
             'valider' => 'termine',
             'rejeter' => 'rejete',
@@ -167,6 +182,27 @@ class VisaController extends Controller
                 $next = VisaWorkflowStep::where('ordre', '>', $step->ordre)
                     ->orderBy('ordre')
                     ->first();
+
+                // Steps the platform performs carry no decision for anyone
+                // to make, so the file passes through them rather than
+                // waiting on an actor who will never come.
+                while ($next !== null && $next->automatique) {
+                    DB::table('visa_step_actions')->insert([
+                        'visa_application_id' => $file->id,
+                        'visa_workflow_step_id' => $next->id,
+                        'etat' => 'termine',
+                        'action' => 'valider',
+                        'acteur_id' => null,
+                        'commentaire' => null,
+                        'effectue_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+
+                    $next = VisaWorkflowStep::where('ordre', '>', $next->ordre)
+                        ->orderBy('ordre')
+                        ->first();
+                }
 
                 $file->update([
                     'etape_courante_id' => $next?->id,
