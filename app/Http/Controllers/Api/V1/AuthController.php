@@ -198,8 +198,21 @@ class AuthController extends Controller
     private function nextSeekerIdentifier(): string
     {
         $year = now()->year;
-        $count = JobSeeker::whereYear('created_at', $year)->count();
+        $prefix = sprintf('ANPE-NE-%d-', $year);
 
-        return sprintf('ANPE-NE-%d-%06d', $year, $count + 1);
+        // Counting this year's rows gave a number that was already taken
+        // whenever a seeker had been removed, or carried a created_at from
+        // another year: the count fell behind the identifiers in use and
+        // the insert died on the unique index. The highest number actually
+        // issued is what the next one must follow.
+        $highest = JobSeeker::where('identifiant_anpe', 'like', $prefix.'%')
+            ->orderByDesc('identifiant_anpe')
+            ->value('identifiant_anpe');
+
+        $next = $highest
+            ? ((int) substr($highest, strlen($prefix))) + 1
+            : 1;
+
+        return $prefix.sprintf('%06d', $next);
     }
 }
