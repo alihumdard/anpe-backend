@@ -221,6 +221,9 @@ Route::prefix('v1')->group(function () {
      */
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/applications', [ApplicationController::class, 'index']);
+
+        // A job seeker applies to a published offer.
+        Route::post('/applications', [ApplicationController::class, 'store']);
         Route::get('/applications/{reference}', [ApplicationController::class, 'show']);
         Route::patch('/applications/{reference}/status', [ApplicationController::class, 'changeStatus']);
 

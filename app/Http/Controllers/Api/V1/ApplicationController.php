@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
+use App\Models\JobOffer;
+use App\Models\JobSeeker;
+use App\Services\MatchingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,13 +27,105 @@ class ApplicationController extends Controller
         'jobSeeker.user', 'jobSeeker.region', 'history.author',
     ];
 
+    /**
+     * A job seeker applies to a published offer.
+     *
+     * There was no way to apply at all: applications could be listed, read
+     * and moved between statuses, but never created, so the central act of
+     * the platform had no endpoint behind it.
+     */
+    public function store(Request $request, MatchingService $matching): JsonResponse
+    {
+        $data = $request->validate([
+            'offre_id' => ['required', 'string'],
+        ]);
+
+        $seeker = JobSeeker::where('user_id', $request->user()?->id)->first();
+        abort_if($seeker === null, 403, "Seul un demandeur d'emploi peut postuler.");
+
+        $offer = JobOffer::where('reference', $data['offre_id'])->firstOrFail();
+
+        // Only a published offer accepts applications; a draft or one still
+        // awaiting validation is not public yet.
+        abort_if(
+            $offer->statut !== 'publiee',
+            422,
+            "Cette offre n'accepte pas de candidature.",
+        );
+
+        $existing = Application::where('job_offer_id', $offer->id)
+            ->where('job_seeker_id', $seeker->id)
+            ->first();
+
+        if ($existing !== null) {
+            return response()->json([
+                'message' => 'Vous avez déjà postulé à cette offre.',
+                'errors' => ['offre_id' => ['Candidature déjà enregistrée.']],
+            ], 422);
+        }
+
+        $score = $matching->score($seeker, $offer);
+
+        $application = Application::create([
+            'reference' => $this->nextReference(),
+            'job_offer_id' => $offer->id,
+            'job_seeker_id' => $seeker->id,
+            'statut' => 'recue',
+            'score' => $score['score'] ?? null,
+            'score_detail' => isset($score['detail'])
+                ? json_encode($score['detail'])
+                : null,
+            'date_candidature' => now(),
+        ]);
+
+        return response()->json([
+            'data' => new ApplicationResource(
+                $application->load(self::RELATIONS),
+            ),
+        ], 201);
+    }
+
+    /** The next reference, following the highest issued this year. */
+    private function nextReference(): string
+    {
+        $prefix = 'CAN-'.now()->year.'-';
+
+        $highest = Application::where('reference', 'like', $prefix.'%')
+            ->orderByDesc('reference')
+            ->value('reference');
+
+        $next = $highest ? ((int) substr($highest, strlen($prefix))) + 1 : 1;
+
+        return $prefix.sprintf('%05d', $next);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $query = Application::with(self::RELATIONS);
 
-        // Region scope: an agent sees their own region's applications.
         $user = $request->user();
-        if ($user?->region_id !== null) {
+
+        if ($user?->role === 'employeur') {
+            // An employer sees the applications to their own offers, and
+            // only those: scoping them by region instead showed one
+            // company every application lodged across its region, and hid
+            // its own whenever the company sat in another one.
+            $employerId = DB::table('employer_users')
+                ->where('user_id', $user->id)
+                ->value('employer_id');
+
+            $query->whereHas(
+                'jobOffer',
+                fn ($q) => $q->where('employer_id', $employerId),
+            );
+        } elseif ($user?->role === 'demandeur') {
+            // A job seeker sees their own applications and no one else's.
+            $query->whereHas(
+                'jobSeeker',
+                fn ($q) => $q->where('user_id', $user->id),
+            );
+        } elseif ($user?->region_id !== null) {
+            // Region scope: an agent sees their own region's applications.
             $query->whereHas('jobSeeker', fn ($q) => $q->where('region_id', $user->region_id));
         }
 
