@@ -17,8 +17,21 @@ class StatsController extends Controller
 {
     public function dashboard(Request $request): JsonResponse
     {
-        // A regional agent sees their own region's figures.
+        // A regional agent sees their own region's figures, and cannot
+        // widen that by asking for another one: their own region wins over
+        // whatever the request carries.
         $regionId = $request->user()?->region_id;
+
+        // A national user may narrow to one region from the dashboard.
+        if (! $regionId) {
+            $requested = $request->input('filter.region_code');
+            if ($requested) {
+                $regionId = DB::table('regions')
+                    ->where('code', $requested)
+                    ->value('id');
+            }
+        }
+
         $scope = fn ($query, string $column = 'region_id') => $regionId
             ? $query->where($column, $regionId)
             : $query;
