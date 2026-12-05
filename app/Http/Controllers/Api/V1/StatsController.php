@@ -36,6 +36,26 @@ class StatsController extends Controller
             ? $query->where($column, $regionId)
             : $query;
 
+        /** Rows that reach their region through their job seeker. */
+        $seekerScoped = fn ($query) => $regionId
+            ? $query->join(
+                'job_seekers',
+                'job_seekers.id',
+                '=',
+                $query->from . '.job_seeker_id',
+            )->where('job_seekers.region_id', $regionId)
+            : $query;
+
+        /** Rows that reach their region through the employer. */
+        $employerScoped = fn ($query) => $regionId
+            ? $query->join(
+                'employers',
+                'employers.id',
+                '=',
+                $query->from . '.employer_id',
+            )->where('employers.region_id', $regionId)
+            : $query;
+
         return response()->json([
             'data' => [
                 'demandeurs' => $scope(DB::table('job_seekers'))->count(),
@@ -48,12 +68,20 @@ class StatsController extends Controller
                 'offres' => $scope(DB::table('job_offers'))->count(),
                 'offres_publiees' => $scope(DB::table('job_offers'))->where('statut', 'publiee')->count(),
                 'offres_en_attente' => $scope(DB::table('job_offers'))->where('statut', 'en_attente')->count(),
-                'candidatures' => DB::table('applications')->count(),
-                'placements' => DB::table('applications')->where('statut', 'retenue')->count(),
-                'cartes' => DB::table('anpe_cards')->count(),
-                'cartes_actives' => DB::table('anpe_cards')->where('statut', 'active')->count(),
-                'visas' => DB::table('visa_applications')->count(),
-                'visas_en_cours' => DB::table('visa_applications')->where('statut', 'en_cours')->count(),
+                // These four carry no region of their own, so each is
+                // scoped through the party it belongs to: a candidature and
+                // a card through their job seeker, a visa file through the
+                // employer that lodged it. Without the join they stayed
+                // national while every other figure narrowed.
+                'candidatures' => $seekerScoped(DB::table('applications'))->count(),
+                'placements' => $seekerScoped(DB::table('applications'))
+                    ->where('applications.statut', 'retenue')->count(),
+                'cartes' => $seekerScoped(DB::table('anpe_cards'))->count(),
+                'cartes_actives' => $seekerScoped(DB::table('anpe_cards'))
+                    ->where('anpe_cards.statut', 'active')->count(),
+                'visas' => $employerScoped(DB::table('visa_applications'))->count(),
+                'visas_en_cours' => $employerScoped(DB::table('visa_applications'))
+                    ->where('visa_applications.statut', 'en_cours')->count(),
 
                 'offres_par_secteur' => DB::table('job_offers')
                     ->join('sectors', 'sectors.id', '=', 'job_offers.sector_id')
