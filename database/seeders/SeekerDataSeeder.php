@@ -50,6 +50,11 @@ class SeekerDataSeeder extends Seeder
             // counsellor's validation queue is not empty.
             $statut = $i % 11 === 0 ? 'en_attente' : 'valide';
 
+            // Spread the intake across a year. Without this every seeker
+            // carries today's date, so the dashboard's registration curve
+            // has a single point and draws no line at all.
+            $registeredAt = now()->subDays(mt_rand(5, 350));
+
             $user = User::updateOrCreate(
                 ['email' => 'demandeur' . $i . '@exemple.ne'],
                 [
@@ -59,6 +64,8 @@ class SeekerDataSeeder extends Seeder
                     'statut' => $statut,
                     'region_id' => $regions[$regionCodes[$i % count($regionCodes)]],
                     'email_verified_at' => now(),
+                    'created_at' => $registeredAt,
+                    'updated_at' => $registeredAt,
                 ],
             );
 
@@ -76,6 +83,8 @@ class SeekerDataSeeder extends Seeder
                     'profil_resume' => 'Profil professionnel enregistre aupres de l agence.',
                     'disponibilite' => ['immediate', 'sous_1_mois', 'sous_3_mois'][mt_rand(0, 2)],
                     'completude' => mt_rand(45, 100),
+                    'created_at' => $registeredAt,
+                    'updated_at' => $registeredAt,
                 ],
             );
 

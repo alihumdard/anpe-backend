@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -12,14 +11,22 @@ class DatabaseSeeder extends Seeder
 
     /**
      * Seed the application's database.
+     *
+     * The three seeders run in dependency order: reference data first,
+     * since the demo rows point at its regions and sectors, then the
+     * agency's own accounts and employers, then the job seekers that hang
+     * off them.
+     *
+     * Laravel's scaffolded test user is gone: it was created through a
+     * factory rather than updateOrCreate, so a second `db:seed` died on a
+     * duplicate email and took every seeder after it down with it.
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->call([
+            ReferenceDataSeeder::class,
+            DemoDataSeeder::class,
+            SeekerDataSeeder::class,
         ]);
     }
 }
