@@ -155,6 +155,48 @@ class CardController extends Controller
     }
 
     /** Suspends, revokes or restores a card. A withdrawal states why. */
+    /**
+     * The card as a PDF.
+     *
+     * Every value comes from the card and its holder, never from the
+     * request, so a caller cannot print a card carrying a name or a date
+     * the agency never issued. A job seeker may fetch only their own.
+     */
+    public function pdf(Request $request, string $numero)
+    {
+        $card = AnpeCard::with(['jobSeeker.user', 'jobSeeker.region', 'jobSeeker.qualificationLevel'])
+            ->where('numero', $numero)
+            ->firstOrFail();
+
+        $user = $request->user();
+        if ($user?->role === 'demandeur') {
+            $own = JobSeeker::where('user_id', $user->id)->value('id');
+            abort_if($card->job_seeker_id !== $own, 403, 'Carte non accessible.');
+        }
+
+        $seeker = $card->jobSeeker;
+
+        $result = $this->documents->generate('carte_anpe', [
+            'numero' => $card->numero,
+            'titulaire' => trim(($seeker?->user?->name ?? '')),
+            'region' => $seeker?->region?->nom ?? '',
+            'date_naissance' => $seeker?->date_naissance,
+            'date_emission' => $card->date_emission,
+            'date_expiration' => $card->date_expiration,
+            'qualification' => $seeker?->qualificationLevel?->libelle ?? '',
+            'agence' => 'ANPE',
+        ]);
+
+        $document = DB::table('generated_documents')
+            ->where('reference', $result['reference'])
+            ->first();
+
+        return response()->download(
+            storage_path('app/private/'.$document->chemin),
+            basename($document->chemin),
+        );
+    }
+
     public function update(Request $request, string $numero): JsonResponse
     {
         $data = $request->validate([

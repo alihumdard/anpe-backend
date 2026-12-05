@@ -312,6 +312,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/cards', [CardController::class, 'index']);
         Route::post('/cards', [CardController::class, 'store']);
         Route::patch('/cards/{numero}', [CardController::class, 'update']);
+
+        // The card as a PDF. The holder's own details come from the card
+        // itself rather than from the request, so a caller cannot print a
+        // card carrying a name the agency never issued.
+        Route::get('/cards/{numero}/pdf', [CardController::class, 'pdf'])
+            ->where('numero', '.*');
     });
 
     // Sanctum-protected: the signed-in user. Business endpoints will sit
