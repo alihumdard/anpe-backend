@@ -260,6 +260,26 @@ class CardController extends Controller
             ->first();
 
         if ($card === null) {
+            // Not a card: the other three templates carry their own token,
+            // and the specification has every document's QR resolve here.
+            // Only what the document is, never who it concerns.
+            $document = DB::table('generated_documents')
+                ->where('qr_token', $identifier)
+                ->orWhere('reference', $identifier)
+                ->first(['type', 'reference', 'genere_at']);
+
+            if ($document !== null) {
+                return response()->json([
+                    'data' => [
+                        'found' => true,
+                        'kind' => 'document',
+                        'type' => $document->type,
+                        'reference' => $document->reference,
+                        'date' => $document->genere_at,
+                    ],
+                ]);
+            }
+
             return response()->json([
                 'data' => ['found' => false, 'numero' => $identifier],
             ], 404);
