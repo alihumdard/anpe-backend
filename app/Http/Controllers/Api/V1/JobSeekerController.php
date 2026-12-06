@@ -156,14 +156,22 @@ class JobSeekerController extends Controller
             ->published()
             ->get();
 
+        // Which of these the seeker has already applied to, so the list
+        // can say so on arrival rather than only once the button is
+        // pressed and the server refuses it.
+        $applied = Application::where('job_seeker_id', $seeker->id)
+            ->pluck('job_offer_id')
+            ->flip();
+
         $scored = $offers
-            ->map(function (JobOffer $offer) use ($matching, $seeker) {
+            ->map(function (JobOffer $offer) use ($matching, $seeker, $applied) {
                 $result = $matching->score($seeker, $offer);
 
                 return [
                     ...(new JobOfferResource($offer))->resolve(),
                     'score' => $result['score'],
                     'score_detail' => $result['detail'],
+                    'deja_postule' => $applied->has($offer->id),
                 ];
             })
             ->sortByDesc('score')
