@@ -163,6 +163,26 @@ Route::prefix('v1')->group(function () {
         ]);
     })->where('token', '.*');
 
+    // The documents the agency has issued, newest first. There was no way
+    // to list them, so a generated PDF could only be fetched by someone who
+    // already knew its reference.
+    Route::middleware('auth:sanctum')->get('/documents', function (Request $request) {
+        $rows = DB::table('generated_documents')
+            ->orderByDesc('genere_at')
+            ->limit(100)
+            ->get(['type', 'reference', 'genere_at', 'qr_token']);
+
+        return response()->json([
+            'data' => $rows->map(fn ($row) => [
+                'id' => $row->reference,
+                'type' => $row->type,
+                'reference' => $row->reference,
+                'genere_at' => $row->genere_at,
+                'qr_token' => $row->qr_token,
+            ]),
+        ]);
+    });
+
     // Generates one of the four templates (T1-T4) and returns its reference.
     // Protected: only a signed-in agent may issue a document.
     Route::middleware('auth:sanctum')->post(
