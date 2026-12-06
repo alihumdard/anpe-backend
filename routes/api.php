@@ -227,9 +227,9 @@ Route::prefix('v1')->group(function () {
         Route::get('/applications/{reference}', [ApplicationController::class, 'show']);
         Route::patch('/applications/{reference}/status', [ApplicationController::class, 'changeStatus']);
 
-        Route::get('/validation/counts', [ValidationController::class, 'counts']);
-        Route::get('/validation', [ValidationController::class, 'index']);
-        Route::patch('/validation/{reference}', [ValidationController::class, 'decide']);
+        Route::get('/validation/counts', [ValidationController::class, 'counts'])->middleware('permission:valider_comptes');
+        Route::get('/validation', [ValidationController::class, 'index'])->middleware('permission:valider_comptes');
+        Route::patch('/validation/{reference}', [ValidationController::class, 'decide'])->middleware('permission:valider_comptes');
     });
 
     /*
@@ -249,7 +249,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/employers/{identifier}/dashboard', [EmployerController::class, 'dashboard']);
         Route::get('/employers/{identifier}/users', [EmployerController::class, 'users']);
 
-        Route::get('/stats/dashboard', [StatsController::class, 'dashboard']);
+        Route::get('/stats/dashboard', [StatsController::class, 'dashboard'])->middleware('permission:voir_statistiques');
     });
 
     /*
@@ -275,18 +275,18 @@ Route::prefix('v1')->group(function () {
      |----------------------------------------------------------------------
      */
     Route::middleware('auth:sanctum')->group(function () {
-        Route::get('/supervision/summary', [SupervisionController::class, 'summary']);
-        Route::get('/supervision/agents/{matricule}/report', [SupervisionController::class, 'report']);
-        Route::get('/supervision/agents', [SupervisionController::class, 'agents']);
+        Route::get('/supervision/summary', [SupervisionController::class, 'summary'])->middleware('permission:superviser_agents');
+        Route::get('/supervision/agents/{matricule}/report', [SupervisionController::class, 'report'])->middleware('permission:superviser_agents');
+        Route::get('/supervision/agents', [SupervisionController::class, 'agents'])->middleware('permission:superviser_agents');
 
-        Route::get('/admin/audit/summary', [AuditController::class, 'summary']);
-        Route::get('/admin/audit', [AuditController::class, 'index']);
+        Route::get('/admin/audit/summary', [AuditController::class, 'summary'])->middleware('permission:gerer_comptes_agents');
+        Route::get('/admin/audit', [AuditController::class, 'index'])->middleware('permission:gerer_comptes_agents');
 
-        Route::get('/admin/users/summary', [StaffAccountController::class, 'summary']);
-        Route::get('/admin/users', [StaffAccountController::class, 'index']);
-        Route::post('/admin/users', [StaffAccountController::class, 'store']);
-        Route::post('/admin/users/{matricule}/activation-code', [StaffAccountController::class, 'activationCode']);
-        Route::patch('/admin/users/{matricule}', [StaffAccountController::class, 'update']);
+        Route::get('/admin/users/summary', [StaffAccountController::class, 'summary'])->middleware('permission:gerer_comptes_agents');
+        Route::get('/admin/users', [StaffAccountController::class, 'index'])->middleware('permission:gerer_comptes_agents');
+        Route::post('/admin/users', [StaffAccountController::class, 'store'])->middleware('permission:gerer_comptes_agents');
+        Route::post('/admin/users/{matricule}/activation-code', [StaffAccountController::class, 'activationCode'])->middleware('permission:gerer_comptes_agents');
+        Route::patch('/admin/users/{matricule}', [StaffAccountController::class, 'update'])->middleware('permission:gerer_comptes_agents');
     });
 
     /*

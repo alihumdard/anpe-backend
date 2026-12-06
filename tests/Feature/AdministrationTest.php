@@ -86,7 +86,20 @@ it('requires a reason to disable an account, and logs it', function () {
 });
 
 it('scopes supervision to the agent region', function () {
-    $response = $this->actingAs($this->counsellor, 'sanctum')
+    // Supervision belongs to the director and the administrator; the
+    // counsellor does not hold `superviser_agents`. A director placed in
+    // one region still exercises the regional scope this asserts.
+    $regional = User::create([
+        'name' => 'Directeur Niamey',
+        'email' => 'directeur.niamey@anpe.ne',
+        'password' => 'motdepasse1',
+        'role' => 'directeur',
+        'statut' => 'valide',
+        'matricule' => 'ANPE-AG-009',
+        'region_id' => Region::where('code', 'niamey')->value('id'),
+    ]);
+
+    $response = $this->actingAs($regional, 'sanctum')
         ->getJson('/api/v1/supervision/agents')
         ->assertOk();
 
