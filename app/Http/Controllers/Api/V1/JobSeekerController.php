@@ -21,6 +21,15 @@ class JobSeekerController extends Controller
 
     private const RELATIONS = ['user', 'region', 'sector', 'qualificationLevel'];
 
+    /**
+     * The CV sections, loaded only where a whole profile is returned.
+     *
+     * The resource maps them through `whenLoaded`, so leaving them out of a
+     * listing keeps that query cheap while a single profile still carries
+     * its CV.
+     */
+    private const CV_RELATIONS = ['experiences', 'educations', 'cvSkills', 'languages'];
+
     public function index(Request $request): JsonResponse
     {
         $query = JobSeeker::with(self::RELATIONS);
@@ -77,7 +86,7 @@ class JobSeekerController extends Controller
 
     public function show(string $identifier): JsonResponse
     {
-        $seeker = JobSeeker::with(self::RELATIONS)
+        $seeker = JobSeeker::with([...self::RELATIONS, ...self::CV_RELATIONS])
             ->where('identifiant_anpe', $identifier)
             ->firstOrFail();
 
@@ -87,7 +96,7 @@ class JobSeekerController extends Controller
     /** The signed-in seeker's own profile. */
     public function me(Request $request): JsonResponse
     {
-        $seeker = JobSeeker::with(self::RELATIONS)
+        $seeker = JobSeeker::with([...self::RELATIONS, ...self::CV_RELATIONS])
             ->where('user_id', $request->user()?->id)
             ->firstOrFail();
 
@@ -137,7 +146,9 @@ class JobSeekerController extends Controller
         $seeker->save();
 
         return response()->json([
-            'data' => new JobSeekerResource($seeker->load(self::RELATIONS)),
+            'data' => new JobSeekerResource(
+                $seeker->load([...self::RELATIONS, ...self::CV_RELATIONS])
+            ),
         ]);
     }
 

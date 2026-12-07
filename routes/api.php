@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\V1\SeekerDocumentController;
 use App\Http\Controllers\Api\V1\StaffAccountController;
 use App\Http\Controllers\Api\V1\SupervisionController;
 use App\Http\Controllers\Api\V1\VisaController;
+use App\Http\Controllers\Api\V1\CvController;
 use App\Http\Controllers\Api\V1\EmployerController;
 use App\Http\Controllers\Api\V1\JobOfferController;
 use App\Http\Controllers\Api\V1\JobSeekerController;
@@ -268,6 +269,13 @@ Route::prefix('v1')->group(function () {
         Route::get('/job-seekers/{identifier}', [JobSeekerController::class, 'show']);
 
         Route::patch('/job-seekers/{identifier}', [JobSeekerController::class, 'update']);
+
+        // S08 — the four CV sections. The section is a path segment so the
+        // four behave identically and gain validation in one place.
+        Route::get('/job-seekers/{identifier}/cv/{section}', [CvController::class, 'index']);
+        Route::post('/job-seekers/{identifier}/cv/{section}', [CvController::class, 'store']);
+        Route::patch('/job-seekers/{identifier}/cv/{section}/{id}', [CvController::class, 'update']);
+        Route::delete('/job-seekers/{identifier}/cv/{section}/{id}', [CvController::class, 'destroy']);
 
         // S09 — the seeker's own supporting documents.
         Route::get('/job-seekers/{identifier}/documents', [SeekerDocumentController::class, 'index']);
