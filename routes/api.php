@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\ApplicationController;
 use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CardController;
+use App\Http\Controllers\Api\V1\SeekerDocumentController;
 use App\Http\Controllers\Api\V1\StaffAccountController;
 use App\Http\Controllers\Api\V1\SupervisionController;
 use App\Http\Controllers\Api\V1\VisaController;
@@ -266,6 +267,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/job-seekers/{identifier}/recommended-offers', [JobSeekerController::class, 'recommendedOffers']);
         Route::get('/job-seekers/{identifier}', [JobSeekerController::class, 'show']);
 
+        Route::patch('/job-seekers/{identifier}', [JobSeekerController::class, 'update']);
+
+        // S09 — the seeker's own supporting documents.
+        Route::get('/job-seekers/{identifier}/documents', [SeekerDocumentController::class, 'index']);
+        Route::post('/job-seekers/{identifier}/documents', [SeekerDocumentController::class, 'store']);
+        Route::get('/job-seekers/{identifier}/documents/{id}/fichier', [SeekerDocumentController::class, 'download']);
+        Route::delete('/job-seekers/{identifier}/documents/{id}', [SeekerDocumentController::class, 'destroy']);
+
+        Route::get('/employers', [EmployerController::class, 'index'])->middleware('permission:valider_comptes');
         Route::get('/employers/{identifier}/dashboard', [EmployerController::class, 'dashboard']);
         Route::get('/employers/{identifier}/users', [EmployerController::class, 'users']);
 

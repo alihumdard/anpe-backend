@@ -15,6 +15,79 @@ use Illuminate\Support\Facades\DB;
 /** Employers, their team accounts and their dashboard. */
 class EmployerController extends Controller
 {
+
+    private const SORTABLE = ['created_at', 'raison_sociale'];
+
+    /**
+     * Mockup 04 — the employer accounts a staff member may see.
+     *
+     * Scoped by region the same way the job seeker listing is: an agent
+     * attached to a region sees only that region's companies.
+     */
+    public function index(Request $request): JsonResponse
+    {
+        $query = Employer::with(['region', 'sector'])->withCount('offers');
+
+        $user = $request->user();
+        if ($user?->region_id !== null) {
+            $query->where('region_id', $user->region_id);
+        }
+
+        $filters = $request->input('filter', []);
+
+        if (! empty($filters['statut'])) {
+            $query->whereIn('statut', (array) $filters['statut']);
+        }
+
+        foreach (['secteur' => ['sectors', 'sector_id'],
+            'region_code' => ['regions', 'region_id']] as $key => [$table, $column]) {
+            if (! empty($filters[$key])) {
+                $query->whereIn($column, DB::table($table)
+                    ->whereIn('code', (array) $filters[$key])->pluck('id'));
+            }
+        }
+
+        if ($search = $request->string('search')->trim()->value()) {
+            $query->where(function ($inner) use ($search) {
+                $inner->where('raison_sociale', 'ilike', "%{$search}%")
+                    ->orWhere('identifiant_employeur', 'ilike', "%{$search}%");
+            });
+        }
+
+        $sort = $request->string('sort')->value() ?: '-created_at';
+        $direction = str_starts_with($sort, '-') ? 'desc' : 'asc';
+        $column = ltrim($sort, '-');
+
+        if (! in_array($column, self::SORTABLE, true)) {
+            $column = 'created_at';
+            $direction = 'desc';
+        }
+
+        $perPage = min(max((int) $request->integer('per_page', 10), 1), 100);
+        $page = $query->orderBy($column, $direction)->paginate($perPage)->withQueryString();
+
+        return response()->json([
+            'data' => collect($page->items())
+                ->map(fn (Employer $e) => $this->present($e) + ['offres' => $e->offers_count])
+                ->all(),
+            'links' => [
+                'first' => $page->url(1),
+                'last' => $page->url($page->lastPage()),
+                'prev' => $page->previousPageUrl(),
+                'next' => $page->nextPageUrl(),
+            ],
+            'meta' => [
+                'current_page' => $page->currentPage(),
+                'from' => $page->firstItem(),
+                'last_page' => $page->lastPage(),
+                'path' => $page->path(),
+                'per_page' => $page->perPage(),
+                'to' => $page->lastItem(),
+                'total' => $page->total(),
+            ],
+        ]);
+    }
+
     /** The employer the signed-in user belongs to. */
     public function me(Request $request): JsonResponse
     {

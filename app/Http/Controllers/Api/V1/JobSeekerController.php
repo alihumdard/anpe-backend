@@ -94,6 +94,67 @@ class JobSeekerController extends Controller
         return response()->json(['data' => new JobSeekerResource($seeker)]);
     }
 
+
+    /**
+     * S08 — the seeker edits their own profile.
+     *
+     * Only the seeker's own record, and only the profile fields: the ANPE
+     * identifier, the account status and the completeness score are set by
+     * the agency, never by the request.
+     */
+    public function update(Request $request, string $identifier): JsonResponse
+    {
+        $seeker = JobSeeker::where('identifiant_anpe', $identifier)->firstOrFail();
+
+        abort_if($seeker->user_id !== $request->user()?->id, 403,
+            'Vous ne pouvez modifier que votre propre profil.');
+
+        $data = $request->validate([
+            'date_naissance' => ['nullable', 'date'],
+            'sexe' => ['nullable', 'string', 'max:16'],
+            'metier' => ['nullable', 'string', 'max:255'],
+            'experience' => ['nullable', 'string', 'max:32'],
+            'profil_resume' => ['nullable', 'string', 'max:2000'],
+            'disponibilite' => ['nullable', 'string', 'max:64'],
+            'region_code' => ['nullable', 'string', 'exists:regions,code'],
+            'secteur' => ['nullable', 'string', 'exists:sectors,code'],
+            'niveau_etudes' => ['nullable', 'string', 'exists:qualification_levels,code'],
+        ]);
+
+        foreach (['region_code' => ['regions', 'region_id'],
+            'secteur' => ['sectors', 'sector_id'],
+            'niveau_etudes' => ['qualification_levels', 'qualification_level_id'],
+        ] as $key => [$table, $column]) {
+            if (array_key_exists($key, $data)) {
+                $seeker->{$column} = $data[$key] === null ? null
+                    : DB::table($table)->where('code', $data[$key])->value('id');
+                unset($data[$key]);
+            }
+        }
+
+        $seeker->fill($data);
+        $seeker->completude = $this->completeness($seeker);
+        $seeker->save();
+
+        return response()->json([
+            'data' => new JobSeekerResource($seeker->load(self::RELATIONS)),
+        ]);
+    }
+
+    /** The share of the profile fields the seeker has filled in, as a percentage. */
+    private function completeness(JobSeeker $seeker): int
+    {
+        $fields = ['date_naissance', 'sexe', 'metier', 'experience', 'profil_resume',
+            'disponibilite', 'region_id', 'sector_id', 'qualification_level_id'];
+
+        $filled = count(array_filter(
+            $fields,
+            fn (string $field) => ! in_array($seeker->{$field}, [null, ''], true)
+        ));
+
+        return (int) round($filled / count($fields) * 100);
+    }
+
     /** S07 — the seeker's dashboard. */
     public function dashboard(string $identifier): JsonResponse
     {
