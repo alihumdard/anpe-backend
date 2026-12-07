@@ -11,6 +11,8 @@ use App\Models\JobSeeker;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 /**
  * S08 — the four sections of a job seeker's CV.
@@ -127,6 +129,93 @@ class CvController extends Controller
         $this->refreshCompleteness($seeker);
 
         return response()->json(null, 204);
+    }
+
+
+    /** The agency's scales, spelled out for the printed page. */
+    private const LABELS = [
+        'debutant' => 'Débutant', 'intermediaire' => 'Intermédiaire',
+        'avance' => 'Avancé', 'expert' => 'Expert',
+        'notions' => 'Notions', 'courant' => 'Courant', 'bilingue' => 'Bilingue',
+        'immediate' => 'Immédiate', 'sous_1_mois' => 'Sous 1 mois',
+        'sous_3_mois' => 'Sous 3 mois',
+    ];
+
+    /**
+     * S08 — the CV as a PDF (§8.2, "CV en PDF").
+     *
+     * Rendered on each request rather than stored: unlike the four agency
+     * templates this document carries no reference and no QR code, because
+     * it is the seeker's own account of themselves and not something the
+     * agency issues and later verifies. Storing a copy would only let it
+     * fall behind the profile it came from.
+     */
+    public function pdf(Request $request, string $identifier): HttpResponse
+    {
+        $seeker = $this->readableSeeker($request, $identifier);
+        $seeker->load(['user', 'region', 'qualificationLevel',
+            'experiences', 'educations', 'cvSkills', 'languages']);
+
+        $parts = preg_split('/\s+/', trim((string) $seeker->user?->name)) ?: [];
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('documents.cv', [
+            'prenom' => $parts[0] ?? '',
+            'nom' => count($parts) > 1 ? implode(' ', array_slice($parts, 1)) : '',
+            'identifiant' => $seeker->identifiant_anpe,
+            'metier' => $seeker->metier ?? '',
+            'email' => $seeker->user?->email ?? '',
+            'telephone' => $seeker->user?->telephone ?? '',
+            'region' => $seeker->region?->nom ?? '',
+            'disponibilite' => self::LABELS[$seeker->disponibilite] ?? $seeker->disponibilite ?? '',
+            'resume' => $seeker->profil_resume ?? '',
+            'experiences' => $seeker->experiences
+                ->sortByDesc('date_debut')
+                ->map(fn ($row) => [
+                    'poste' => $row->poste,
+                    'entreprise' => $row->entreprise,
+                    'description' => $row->description,
+                    'periode' => $this->period(
+                        $this->year($row->date_debut),
+                        $this->year($row->date_fin),
+                    ),
+                ])->values()->all(),
+            'formations' => $seeker->educations
+                ->sortByDesc('annee_debut')
+                ->map(fn ($row) => [
+                    'diplome' => $row->diplome,
+                    'etablissement' => $row->etablissement,
+                    'periode' => $this->period($row->annee_debut, $row->annee_fin),
+                ])->values()->all(),
+            'competences' => $seeker->cvSkills
+                ->map(fn ($row) => [
+                    'nom' => $row->nom,
+                    'niveau' => self::LABELS[$row->niveau] ?? $row->niveau,
+                ])->values()->all(),
+            'langues' => $seeker->languages
+                ->map(fn ($row) => [
+                    'nom' => $row->nom,
+                    'niveau' => self::LABELS[$row->niveau] ?? $row->niveau,
+                ])->values()->all(),
+            'agence' => config('anpe.agence.sigle'),
+            'genere_le' => now()->format('d/m/Y'),
+        ])->setPaper('a4');
+
+        return $pdf->download("CV-{$seeker->identifiant_anpe}.pdf");
+    }
+
+    /** "2023 – 2025", or "2023 – en cours" while it is still running. */
+    private function period(int|string|null $from, int|string|null $to): string
+    {
+        if ($from === null || $from === '') {
+            return '';
+        }
+
+        return $from.' – '.($to === null || $to === '' ? 'en cours' : $to);
+    }
+
+    private function year(mixed $date): ?int
+    {
+        return $date === null ? null : (int) Carbon::parse($date)->year;
     }
 
     /** @return array{model: class-string<Model>, rules: array<string, array<int, string>>, order: string} */

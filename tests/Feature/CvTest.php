@@ -8,6 +8,7 @@ use App\Models\JobSeeker;
 use App\Models\Region;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -195,4 +196,37 @@ it('raises completeness as the CV fills up', function () {
 
     // The score is derived from the record, so it follows what is there.
     expect($seeker->fresh()->completude)->toBeGreaterThan($withOne);
+});
+
+it('renders the CV as a PDF carrying what the profile holds', function () {
+    $seeker = makeCvHolder();
+    $seeker->update(['metier' => 'Developpeuse web']);
+
+    CvExperience::create([
+        'job_seeker_id' => $seeker->id,
+        'poste' => 'Developpeuse',
+        'entreprise' => 'Sahel Telecom',
+        'date_debut' => '2023-01-15',
+        'date_fin' => '2025-06-30',
+    ]);
+    CvSkill::create(['job_seeker_id' => $seeker->id, 'nom' => 'PHP', 'niveau' => 'avance']);
+
+    $response = $this->actingAs($seeker->user, 'sanctum')
+        ->get("/api/v1/job-seekers/{$seeker->identifiant_anpe}/cv/pdf")
+        ->assertOk()
+        ->assertHeader('content-type', 'application/pdf');
+
+    expect($response->getContent())->toStartWith('%PDF');
+    // Rendered per request and never stored: unlike the agency templates
+    // it carries no reference, so a stored copy could only go stale.
+    expect(DB::table('generated_documents')->count())->toBe(0);
+});
+
+it('lets a counsellor print a CV but keeps it from another seeker', function () {
+    $seeker = makeCvHolder();
+    $other = makeCvHolder();
+    $url = "/api/v1/job-seekers/{$seeker->identifiant_anpe}/cv/pdf";
+
+    $this->actingAs($this->agent, 'sanctum')->get($url)->assertOk();
+    $this->actingAs($other->user, 'sanctum')->get($url)->assertForbidden();
 });

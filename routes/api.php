@@ -273,6 +273,7 @@ Route::prefix('v1')->group(function () {
 
         // S08 — the four CV sections. The section is a path segment so the
         // four behave identically and gain validation in one place.
+        Route::get('/job-seekers/{identifier}/cv/pdf', [CvController::class, 'pdf']);
         Route::get('/job-seekers/{identifier}/cv/{section}', [CvController::class, 'index']);
         Route::post('/job-seekers/{identifier}/cv/{section}', [CvController::class, 'store']);
         Route::patch('/job-seekers/{identifier}/cv/{section}/{id}', [CvController::class, 'update']);
