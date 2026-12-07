@@ -304,6 +304,14 @@ Route::prefix('v1')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/activate', [AuthController::class, 'activate']);
 
+    // §6.1 — confirming a self-registered address. Throttled per §8.1: the
+    // resend endpoint sends mail to an address the caller names, so without
+    // a limit it is a way to flood someone's inbox.
+    Route::post('/auth/verify-email', [AuthController::class, 'verifyEmail'])
+        ->middleware('throttle:10,1');
+    Route::post('/auth/resend-verification', [AuthController::class, 'resendVerification'])
+        ->middleware('throttle:3,10');
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/auth/me', [AuthController::class, 'me']);

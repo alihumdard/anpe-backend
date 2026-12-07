@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JobSeeker;
 use App\Models\Region;
 use App\Models\User;
+use App\Services\EmailVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -76,7 +77,10 @@ class AuthController extends Controller
      * Registration. The account is created awaiting validation: a counsellor
      * decides, not the form.
      */
-    public function register(Request $request): JsonResponse
+    public function register(
+        Request $request,
+        EmailVerificationService $verification,
+    ): JsonResponse
     {
         $data = $request->validate([
             'nom' => ['required', 'string', 'max:120'],
@@ -113,7 +117,58 @@ class AuthController extends Controller
             return $user;
         });
 
+        // §6.1 — the address is confirmed before a counsellor sees the file.
+        // A mail failure must not undo a registration that succeeded; the
+        // visitor can ask for the link again.
+        try {
+            $verification->send($user);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         return response()->json(['data' => $this->present($user)], 201);
+    }
+
+    /**
+     * Confirms a self-registered address from the link that was emailed (§6.1).
+     */
+    public function verifyEmail(
+        Request $request,
+        EmailVerificationService $verification,
+    ): JsonResponse {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'token' => ['required', 'string'],
+        ]);
+
+        $confirmed = $verification->confirm($data['email'], $data['token']);
+
+        abort_unless($confirmed, 422,
+            'Ce lien de confirmation est invalide ou a expire. Demandez-en un nouveau.');
+
+        return response()->json([
+            'data' => ['confirme' => true],
+        ]);
+    }
+
+    /** Sends the confirmation link again, for a message lost or expired. */
+    public function resendVerification(
+        Request $request,
+        EmailVerificationService $verification,
+    ): JsonResponse {
+        $data = $request->validate(['email' => ['required', 'email']]);
+
+        $user = User::where('email', $data['email'])->first();
+
+        // The same answer either way: whether an address is registered is
+        // not something an unauthenticated caller gets to find out.
+        if ($user !== null && $user->email_verified_at === null) {
+            $verification->send($user);
+        }
+
+        return response()->json([
+            'data' => ['envoye' => true],
+        ]);
     }
 
     /**
