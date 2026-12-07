@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\AuditController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CardController;
 use App\Http\Controllers\Api\V1\SeekerDocumentController;
+use App\Http\Controllers\Api\V1\ReferenceDataController;
 use App\Http\Controllers\Api\V1\StaffAccountController;
 use App\Http\Controllers\Api\V1\SupervisionController;
 use App\Http\Controllers\Api\V1\VisaController;
@@ -325,6 +326,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/admin/users', [StaffAccountController::class, 'store'])->middleware('permission:gerer_comptes_agents');
         Route::post('/admin/users/{matricule}/activation-code', [StaffAccountController::class, 'activationCode'])->middleware('permission:gerer_comptes_agents');
         Route::patch('/admin/users/{matricule}', [StaffAccountController::class, 'update'])->middleware('permission:gerer_comptes_agents');
+
+        // M2 — administration of the reference lists. They drive the filters
+        // and forms platform-wide, so only the administrator may change them.
+        Route::get('/admin/reference/{list}', [ReferenceDataController::class, 'index'])->middleware('permission:parametres_circuits');
+        Route::post('/admin/reference/{list}', [ReferenceDataController::class, 'store'])->middleware('permission:parametres_circuits');
+        Route::patch('/admin/reference/{list}/{id}', [ReferenceDataController::class, 'update'])->middleware('permission:parametres_circuits');
+        Route::delete('/admin/reference/{list}/{id}', [ReferenceDataController::class, 'destroy'])->middleware('permission:parametres_circuits');
     });
 
     /*

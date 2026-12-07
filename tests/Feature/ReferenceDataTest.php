@@ -28,9 +28,10 @@ it('describes the visa circuit as seven steps over fifteen days', function () {
 it('reserves agent account management to the administrator', function () {
     $data = $this->getJson('/api/v1/admin/roles')->assertOk()->json('data');
 
-    // The screen reads the roles and one row per permission.
+    // The screen reads the roles and one row per permission: the nine
+    // features of the architecture document's §5.3 table.
     expect($data['roles'])->toHaveCount(7);
-    expect($data['features'])->toHaveCount(8);
+    expect($data['features'])->toHaveCount(9);
 
     $feature = collect($data['features'])
         ->firstWhere('feature', 'gerer_comptes_agents');

@@ -185,6 +185,10 @@ class ReferenceDataSeeder extends Seeder
             'traiter_visas' => ['administrateur', 'directeur', 'agent_visas', 'representant_ministeriel'],
             'superviser_agents' => ['administrateur', 'directeur'],
             'voir_statistiques' => ['administrateur', 'directeur', 'conseiller', 'agent_visas'],
+            // §5.3 "Parametres et circuits": the reference lists, the visa
+            // circuit and the matching weights, which the administrator alone
+            // may change.
+            'parametres_circuits' => ['administrateur'],
         ];
         $roles = [
             'administrateur', 'directeur', 'conseiller', 'agent_visas',
