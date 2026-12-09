@@ -51,8 +51,17 @@ class VisaApplicationResource extends JsonResource
 
                 return [
                     'key' => $step->code,
-                    'etat' => $action?->etat
-                        ?? ($current && $step->ordre < $current->ordre ? 'termine' : 'a_venir'),
+                    // A step with no action yet is either behind the file,
+                    // the one it is waiting at, or still ahead. Without the
+                    // middle case the step a file actually sits on was
+                    // reported as "a_venir", so a freshly lodged file showed
+                    // seven steps and none of them started.
+                    'etat' => $action?->etat ?? match (true) {
+                        $current === null => 'a_venir',
+                        $step->ordre < $current->ordre => 'termine',
+                        $step->ordre === $current->ordre => 'en_cours',
+                        default => 'a_venir',
+                    },
                     'date' => $action?->effectue_at?->toIso8601String(),
                     'commentaire' => $action?->commentaire,
                     'sla_jours' => $step->delai_jours,
