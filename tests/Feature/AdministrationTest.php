@@ -13,7 +13,7 @@ beforeEach(function () {
     $this->administrator = User::create([
         'name' => 'Administrateur ANPE',
         'email' => 'admin@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'administrateur',
         'statut' => 'valide',
         'matricule' => 'ANPE-AG-001',
@@ -22,7 +22,7 @@ beforeEach(function () {
     $this->counsellor = User::create([
         'name' => 'Conseiller Niamey',
         'email' => 'conseiller@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
         'matricule' => 'ANPE-AG-002',
@@ -92,7 +92,7 @@ it('scopes supervision to the agent region', function () {
     $regional = User::create([
         'name' => 'Directeur Niamey',
         'email' => 'directeur.niamey@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'directeur',
         'statut' => 'valide',
         'matricule' => 'ANPE-AG-009',

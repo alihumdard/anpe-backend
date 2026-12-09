@@ -23,7 +23,7 @@ beforeEach(function () {
     $user = User::create([
         'name' => 'Moussa Garba',
         'email' => 'moussa@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'demandeur',
         'statut' => 'valide',
         'region_id' => $this->niamey,
@@ -150,7 +150,7 @@ it('returns offers sorted by score', function () {
     $agent = User::create([
         'name' => 'Conseiller Niamey',
         'email' => 'conseiller@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
     ]);

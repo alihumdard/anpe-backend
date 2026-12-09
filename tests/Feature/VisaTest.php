@@ -24,7 +24,7 @@ beforeEach(function () {
     $this->agent = User::create([
         'name' => 'Agent Visas',
         'email' => 'visas@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'agent_visas',
         'statut' => 'valide',
     ]);

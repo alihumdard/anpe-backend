@@ -18,7 +18,7 @@ beforeEach(function () {
     $this->agent = User::create([
         'name' => 'Conseiller Niamey',
         'email' => 'conseiller@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
     ]);
@@ -29,7 +29,7 @@ function makeCvHolder(): JobSeeker
     $user = User::create([
         'name' => 'Aminata Ibrahim',
         'email' => 'aminata'.random_int(1000, 99999).'@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'demandeur',
         'statut' => 'valide',
         'region_id' => Region::where('code', 'niamey')->value('id'),

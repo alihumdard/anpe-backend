@@ -17,7 +17,7 @@ beforeEach(function () {
     $this->admin = User::create([
         'name' => 'Administrateur ANPE',
         'email' => 'admin@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'administrateur',
         'statut' => 'valide',
     ]);
@@ -25,7 +25,7 @@ beforeEach(function () {
     $this->agent = User::create([
         'name' => 'Conseiller Niamey',
         'email' => 'conseiller@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
     ]);

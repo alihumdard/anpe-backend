@@ -16,7 +16,7 @@ function makeUser(array $attributes = []): User
     return User::create(array_merge([
         'name' => 'Aminata Issoufou',
         'email' => 'aminata@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
         'region_id' => Region::where('code', 'niamey')->value('id'),
@@ -28,7 +28,7 @@ it('signs a validated user in and returns a token', function () {
 
     $response = $this->postJson('/api/v1/auth/login', [
         'email' => 'aminata@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
     ]);
 
     $response->assertOk()
@@ -48,7 +48,7 @@ it('refuses a wrong password and an unknown address with the same message', func
 
     $unknownEmail = $this->postJson('/api/v1/auth/login', [
         'email' => 'personne@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
     ]);
 
     // Identical responses, so the endpoint cannot be used to discover which
@@ -64,7 +64,7 @@ it('refuses an account that is still awaiting validation', function () {
 
     $this->postJson('/api/v1/auth/login', [
         'email' => 'aminata@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
     ])->assertStatus(422);
 });
 
@@ -73,7 +73,7 @@ it('registers a job seeker awaiting validation, with an identifier', function ()
         'nom' => 'Garba',
         'prenom' => 'Moussa',
         'email' => 'moussa@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'region_code' => 'maradi',
         'role' => 'demandeur',
     ]);
@@ -117,7 +117,7 @@ it('activates an account with a single-use code', function () {
     $this->postJson('/api/v1/auth/activate', [
         'email' => $user->email,
         'code' => '123456',
-        'password' => 'nouveaumotdepasse',
+        'password' => 'Nouveaumotdepasse1',
     ])->assertOk()->assertJsonPath('data.user.statut', 'valide');
 
     // The code is spent: a second use fails.

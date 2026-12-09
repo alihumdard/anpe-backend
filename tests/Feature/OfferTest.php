@@ -83,7 +83,7 @@ it('scopes the staff listing to the agent region', function () {
     $agent = User::create([
         'name' => 'Conseiller Agadez',
         'email' => 'agadez@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
         'region_id' => Region::where('code', 'agadez')->value('id'),
@@ -109,7 +109,7 @@ it('requires a reason to refuse an offer, and records the decision', function ()
     $director = User::create([
         'name' => 'Directeur General',
         'email' => 'directeur@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'directeur',
         'statut' => 'valide',
     ]);
@@ -139,7 +139,7 @@ it('sets the publication date when an offer is published', function () {
     $director = User::create([
         'name' => 'Directeur General',
         'email' => 'directeur2@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'directeur',
         'statut' => 'valide',
     ]);

@@ -18,7 +18,7 @@ beforeEach(function () {
     $this->agent = User::create([
         'name' => 'Conseiller Niamey',
         'email' => 'conseiller@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
     ]);
@@ -29,7 +29,7 @@ function makeFiler(?string $email = null): JobSeeker
     $user = User::create([
         'name' => 'Aminata Ibrahim',
         'email' => $email ?? 'aminata'.random_int(1000, 99999).'@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'demandeur',
         'statut' => 'valide',
         'region_id' => Region::where('code', 'niamey')->value('id'),
@@ -210,7 +210,7 @@ it('lists employers for staff, scoped to the agent region', function () {
     $regional = User::create([
         'name' => 'Conseiller Tahoua',
         'email' => 'tahoua@anpe.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'conseiller',
         'statut' => 'valide',
         'region_id' => $tahoua,

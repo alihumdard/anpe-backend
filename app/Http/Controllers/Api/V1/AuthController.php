@@ -23,6 +23,18 @@ use Illuminate\Validation\ValidationException;
  */
 class AuthController extends Controller
 {
+    /**
+     * §6.3 — "minimum length and complexity enforced".
+     *
+     * The registration form already asks for these four, but the server is
+     * the authority: the same password it refuses in the browser went
+     * through when the endpoint was called directly.
+     */
+    private const PASSWORD_RULES = [
+        'required', 'string', 'min:8',
+        'regex:/[A-Z]/', 'regex:/[a-z]/', 'regex:/\d/',
+    ];
+
     public function login(Request $request): JsonResponse
     {
         $data = $request->validate([
@@ -87,7 +99,7 @@ class AuthController extends Controller
             'prenom' => ['required', 'string', 'max:120'],
             'email' => ['required', 'email', 'unique:users,email'],
             'telephone' => ['nullable', 'string', 'max:32'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => self::PASSWORD_RULES,
             'region_code' => ['required', 'string', 'exists:regions,code'],
             'role' => ['required', 'in:demandeur,employeur'],
         ]);
@@ -182,7 +194,7 @@ class AuthController extends Controller
         $data = $request->validate([
             'email' => ['required', 'email'],
             'code' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => self::PASSWORD_RULES,
         ]);
 
         $user = User::where('email', $data['email'])->first();

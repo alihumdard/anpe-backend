@@ -22,7 +22,7 @@ function registerVisitor(array $overrides = []): array
         'nom' => 'Testeur',
         'prenom' => 'Ali',
         'email' => 'ali.testeur@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'region_code' => 'niamey',
         'role' => 'demandeur',
     ], $overrides);
@@ -141,7 +141,7 @@ it('stores the token hashed, never in the clear', function () {
     $user = User::create([
         'name' => 'Ali Testeur',
         'email' => 'hash@exemple.ne',
-        'password' => 'motdepasse1',
+        'password' => 'Motdepasse1',
         'role' => 'demandeur',
         'statut' => 'en_attente',
         'region_id' => Region::where('code', 'niamey')->value('id'),
