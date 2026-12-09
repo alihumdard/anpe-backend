@@ -203,14 +203,19 @@ class CvController extends Controller
         return $pdf->download("CV-{$seeker->identifiant_anpe}.pdf");
     }
 
-    /** "2023 – 2025", or "2023 – en cours" while it is still running. */
+    /**
+     * "2023 – 2025", or "2023 – Aujourd'hui" while it is still running.
+     *
+     * The same word the profile screen uses, so the CV and its preview do
+     * not describe one ongoing entry two ways.
+     */
     private function period(int|string|null $from, int|string|null $to): string
     {
         if ($from === null || $from === '') {
             return '';
         }
 
-        return $from.' – '.($to === null || $to === '' ? 'en cours' : $to);
+        return $from.' – '.($to === null || $to === '' ? "Aujourd'hui" : $to);
     }
 
     private function year(mixed $date): ?int
