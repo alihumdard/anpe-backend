@@ -197,7 +197,7 @@ class JobSeekerController extends Controller
             'data' => [
                 'candidatures_envoyees' => (clone $applications)->count(),
                 'en_cours' => (clone $applications)
-                    ->whereIn('statut', ['recue', 'en_examen', 'preselectionnee'])->count(),
+                    ->whereIn('statut', ['recue', 'entretien', 'preselectionnee'])->count(),
                 'entretiens' => (clone $applications)->whereNotNull('entretien_at')->count(),
                 'offres_recommandees' => $recommended->count(),
                 'dernieres_candidatures' => ApplicationResource::collection($latest)->resolve(),

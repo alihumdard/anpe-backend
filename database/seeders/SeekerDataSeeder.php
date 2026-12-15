@@ -104,7 +104,7 @@ class SeekerDataSeeder extends Seeder
         }
 
         $weights = DB::table('matching_weights')->pluck('poids', 'critere');
-        $statuses = ['recue', 'recue', 'en_examen', 'preselectionnee', 'retenue', 'non_retenue'];
+        $statuses = ['recue', 'recue', 'entretien', 'preselectionnee', 'retenue', 'rejetee'];
         $sequence = 0;
 
         foreach ($seekers as $index => $seeker) {
@@ -151,12 +151,12 @@ class SeekerDataSeeder extends Seeder
 
                 // The course of the application, appended in order.
                 $trail = ['recue'];
-                foreach (['en_examen', 'preselectionnee', 'retenue', 'non_retenue'] as $step) {
+                foreach (['entretien', 'preselectionnee', 'retenue', 'rejetee'] as $step) {
                     if ($step === $statut) {
                         $trail[] = $step;
                         break;
                     }
-                    if (in_array($statut, ['retenue', 'non_retenue', 'preselectionnee'], true)
+                    if (in_array($statut, ['retenue', 'rejetee', 'preselectionnee'], true)
                         && $step !== $statut) {
                         $trail[] = $step;
                     }
@@ -171,7 +171,7 @@ class SeekerDataSeeder extends Seeder
                         'application_id' => $application->id,
                         'statut' => $step,
                         'auteur_id' => null,
-                        'commentaire' => $step === 'non_retenue'
+                        'commentaire' => $step === 'rejetee'
                             ? 'Profil ne correspondant pas aux attentes du poste.'
                             : null,
                         'created_at' => $deposited->copy()->addDays($position * 3),

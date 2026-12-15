@@ -185,8 +185,8 @@ class ApplicationController extends Controller
     public function changeStatus(Request $request, string $reference): JsonResponse
     {
         $data = $request->validate([
-            'statut' => ['required', 'string', 'in:recue,en_examen,preselectionnee,retenue,non_retenue'],
-            'commentaire' => ['required_if:statut,non_retenue', 'nullable', 'string', 'max:1000'],
+            'statut' => ['required', 'string', 'in:recue,entretien,preselectionnee,retenue,rejetee'],
+            'commentaire' => ['required_if:statut,rejetee', 'nullable', 'string', 'max:1000'],
             'entretien' => ['sometimes', 'nullable', 'array'],
             'entretien.date' => ['required_with:entretien', 'date'],
             'entretien.lieu' => ['required_with:entretien', 'string', 'max:255'],
