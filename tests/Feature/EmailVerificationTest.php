@@ -137,6 +137,32 @@ it('treats following the same link twice as success', function () {
     $this->postJson('/api/v1/auth/verify-email', $body)->assertOk();
 });
 
+it('refuses a wrong token once the address is confirmed', function () {
+    // A confirmed address used to answer yes on the address alone, so any
+    // string at all confirmed it and a mistyped link reported success.
+    $payload = registerVisitor();
+    $link = null;
+
+    Mail::assertSent(VerifyEmailAddress::class, function ($mail) use (&$link) {
+        $link = $mail->lien;
+
+        return true;
+    });
+
+    parse_str((string) parse_url($link, PHP_URL_QUERY), $query);
+    $token = (string) $query['token'];
+
+    $this->postJson('/api/v1/auth/verify-email', [
+        'email' => $payload['email'],
+        'token' => $token,
+    ])->assertOk();
+
+    $this->postJson('/api/v1/auth/verify-email', [
+        'email' => $payload['email'],
+        'token' => substr($token, 0, -1).'x',
+    ])->assertStatus(422);
+});
+
 it('stores the token hashed, never in the clear', function () {
     $user = User::create([
         'name' => 'Ali Testeur',

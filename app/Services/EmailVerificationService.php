@@ -63,8 +63,14 @@ class EmailVerificationService
         }
 
         if ($user->email_verified_at !== null) {
-            // Following the same link twice is not an error to the holder.
-            return true;
+            // Following the same link twice is not an error to the holder,
+            // so a token this address has already spent still answers yes.
+            //
+            // The token is still read. Returning true on the address alone
+            // meant any string at all confirmed an address that was already
+            // verified, so a mistyped or truncated link reported success
+            // instead of saying it was wrong.
+            return $this->issuedToUser($user->id, $token);
         }
 
         $rows = DB::table('email_verification_tokens')
@@ -85,6 +91,27 @@ class EmailVerificationService
             $user->forceFill(['email_verified_at' => now()])->save();
 
             return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether this token was ever issued to this account.
+     *
+     * Spent and expired rows count here, unlike in confirm(): the question
+     * is only whether the holder is following a link we sent them.
+     */
+    private function issuedToUser(int $userId, string $token): bool
+    {
+        $rows = DB::table('email_verification_tokens')
+            ->where('user_id', $userId)
+            ->get();
+
+        foreach ($rows as $row) {
+            if (Hash::check($token, $row->token_hash)) {
+                return true;
+            }
         }
 
         return false;
