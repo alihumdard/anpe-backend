@@ -93,6 +93,18 @@ class ValidationController extends Controller
 
         $before = $model->statut ?? null;
 
+        // §6.1 puts confirming the address before validating the account,
+        // in that order: accepting a file whose holder never proved the
+        // address would leave an account nobody can be reached at.
+        // Refusing one is allowed — that is how a bad file is cleared.
+        if ($statut === 'valide' && $model instanceof JobSeeker) {
+            abort_if(
+                $model->user?->email_verified_at === null,
+                422,
+                "L'adresse e-mail de ce compte n'a pas encore ete confirmee.",
+            );
+        }
+
         if ($model instanceof JobOffer) {
             $model->update([
                 'statut' => $statut === 'valide' ? 'publiee' : 'rejetee',
@@ -144,6 +156,7 @@ class ValidationController extends Controller
                 'region_code' => $seeker->region?->code,
                 'date_demande' => $seeker->created_at?->toIso8601String(),
                 'attente_jours' => (int) $seeker->created_at?->diffInDays(now()),
+                'email_confirme' => $seeker->user?->email_verified_at !== null,
                 'documents' => [],
             ]);
     }
