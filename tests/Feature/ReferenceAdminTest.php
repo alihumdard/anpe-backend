@@ -141,3 +141,33 @@ it('keeps the reference lists to the administrator', function () {
     $this->getJson('/api/v1/admin/reference/sectors')
         ->assertStatus(403);
 });
+
+it('records every change to a reference list in the journal', function () {
+    // §5.3 keeps a journal for traceability. These lists feed every
+    // filter and form, and changing one went unrecorded entirely.
+    $created = $this->actingAs($this->admin, 'sanctum')
+        ->postJson('/api/v1/admin/reference/sectors', [
+            'nom' => 'Menuiserie',
+            'code' => 'menuiserie',
+        ])
+        ->assertCreated()
+        ->json('data.id');
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->patchJson("/api/v1/admin/reference/sectors/{$created}", [
+            'nom' => 'Menuiserie & Ébénisterie',
+        ])
+        ->assertOk();
+
+    $this->actingAs($this->admin, 'sanctum')
+        ->deleteJson("/api/v1/admin/reference/sectors/{$created}")
+        ->assertNoContent();
+
+    $actions = DB::table('audit_logs')
+        ->where('module', 'administration')
+        ->pluck('action');
+
+    expect($actions)->toContain('referentiel.creation');
+    expect($actions)->toContain('referentiel.modification');
+    expect($actions)->toContain('referentiel.suppression');
+});

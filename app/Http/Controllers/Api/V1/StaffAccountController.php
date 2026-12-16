@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Office;
 use App\Models\Region;
 use App\Models\User;
+use App\Services\AuditTrail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -126,6 +127,19 @@ class StaffAccountController extends Controller
             'matricule' => $this->nextMatricule(),
         ]);
 
+        AuditTrail::record(
+            $request,
+            action: 'compte.creation',
+            module: 'administration',
+            entite: $user->matricule,
+            apres: [
+                'role' => $user->role,
+                'email' => $user->email,
+                'statut' => $user->statut,
+            ],
+            criticite: AuditTrail::HIGH,
+        );
+
         return response()->json(['data' => $this->present($user->fresh(['region', 'office']))], 201);
     }
 
@@ -144,23 +158,18 @@ class StaffAccountController extends Controller
 
         $user->forceFill(['statut' => $data['statut']])->save();
 
-        DB::table('audit_logs')->insert([
-            'user_id' => $request->user()?->id,
-            'utilisateur' => $request->user()?->name,
-            'role' => $request->user()?->role,
-            'action' => 'compte.' . $data['statut'],
-            'module' => 'administration',
-            'entite' => $matricule,
-            'valeurs_avant' => json_encode(['statut' => $before]),
-            'valeurs_apres' => json_encode([
+        AuditTrail::record(
+            $request,
+            action: 'compte.' . $data['statut'],
+            module: 'administration',
+            entite: $matricule,
+            avant: ['statut' => $before],
+            apres: [
                 'statut' => $data['statut'],
                 'motif' => $data['motif'] ?? null,
-            ]),
-            'adresse_ip' => $request->ip(),
-            'criticite' => 'elevee',
-            'effectue_at' => now(),
-            'created_at' => now(),
-        ]);
+            ],
+            criticite: AuditTrail::HIGH,
+        );
 
         return response()->json(['data' => $this->present($user->fresh(['region', 'office']))]);
     }
@@ -187,6 +196,17 @@ class StaffAccountController extends Controller
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        AuditTrail::record(
+            $request,
+            action: 'compte.code_activation',
+            module: 'administration',
+            entite: $matricule,
+            // Never the code itself — only its hash is stored, and the
+            // journal is read by more people than mint it.
+            apres: ['expire_le' => $expires->toIso8601String()],
+            criticite: AuditTrail::HIGH,
+        );
 
         return response()->json([
             'data' => ['code' => $code, 'expire_le' => $expires->toIso8601String()],

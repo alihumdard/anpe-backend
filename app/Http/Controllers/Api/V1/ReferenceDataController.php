@@ -9,6 +9,7 @@ use App\Models\Sector;
 use App\Models\Skill;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
+use App\Services\AuditTrail;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -82,6 +83,17 @@ class ReferenceDataController extends Controller
             $request->validate($this->rules($list))
         );
 
+        // These lists feed every filter and form on the platform, so a
+        // change to one is an administrative act like any other.
+        AuditTrail::record(
+            $request,
+            action: 'referentiel.creation',
+            module: 'administration',
+            entite: $list . '/' . $entry->getKey(),
+            apres: $this->present($list, $entry),
+            criticite: AuditTrail::MEDIUM,
+        );
+
         return response()->json(['data' => $this->present($list, $entry)], 201);
     }
 
@@ -95,12 +107,23 @@ class ReferenceDataController extends Controller
             $this->rules($list, (int) $entry->getKey()),
         );
 
+        $avant = $this->present($list, $entry);
         $entry->update($request->validate($rules));
+
+        AuditTrail::record(
+            $request,
+            action: 'referentiel.modification',
+            module: 'administration',
+            entite: $list . '/' . $entry->getKey(),
+            avant: $avant,
+            apres: $this->present($list, $entry->fresh()),
+            criticite: AuditTrail::MEDIUM,
+        );
 
         return response()->json(['data' => $this->present($list, $entry)]);
     }
 
-    public function destroy(string $list, string $id): JsonResponse
+    public function destroy(Request $request, string $list, string $id): JsonResponse
     {
         $config = $this->config($list);
         $entry = $config['model']::findOrFail($id);
@@ -112,7 +135,17 @@ class ReferenceDataController extends Controller
         abort_if($used > 0, 422,
             "Cette entree est utilisee par {$used} enregistrement(s) et ne peut pas etre supprimee.");
 
+        $avant = $this->present($list, $entry);
         $entry->delete();
+
+        AuditTrail::record(
+            $request,
+            action: 'referentiel.suppression',
+            module: 'administration',
+            entite: $list . '/' . $id,
+            avant: $avant,
+            criticite: AuditTrail::HIGH,
+        );
 
         return response()->json(null, 204);
     }

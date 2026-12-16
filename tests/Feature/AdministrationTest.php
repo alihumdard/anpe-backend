@@ -118,3 +118,32 @@ it('keeps the audit log read-only', function () {
         ->deleteJson('/api/v1/admin/audit/1')
         ->assertNotFound();
 });
+
+it('records creating an account and issuing its code', function () {
+    // Both are acts only an administrator can take, and neither reached
+    // the journal §5.3 keeps for traceability.
+    $matricule = $this->actingAs($this->administrator, 'sanctum')
+        ->postJson('/api/v1/admin/users', [
+            'nom' => 'Garba',
+            'prenom' => 'Moussa',
+            'email' => 'moussa@anpe.ne',
+            'role' => 'conseiller',
+        ])
+        ->assertCreated()
+        ->json('data.matricule');
+
+    $this->actingAs($this->administrator, 'sanctum')
+        ->postJson("/api/v1/admin/users/{$matricule}/activation-code")
+        ->assertOk();
+
+    $entries = DB::table('audit_logs')->where('entite', $matricule)->get();
+
+    expect($entries->pluck('action'))
+        ->toContain('compte.creation')
+        ->toContain('compte.code_activation');
+
+    // The code itself is never written down: only its hash is stored.
+    foreach ($entries as $entry) {
+        expect((string) $entry->valeurs_apres)->not->toMatch('/\b\d{6}\b/');
+    }
+});
