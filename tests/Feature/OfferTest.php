@@ -150,3 +150,49 @@ it('sets the publication date when an offer is published', function () {
 
     expect($response->json('data.date_publication'))->not->toBeNull();
 });
+
+it('requires a description and keeps the skills an offer asks for', function () {
+    $user = User::create([
+        'name' => 'Recruteur Niger BTP',
+        'email' => 'recruteur@niger-btp.ne',
+        'password' => 'Motdepasse1',
+        'role' => 'employeur',
+        'statut' => 'valide',
+    ]);
+    DB::table('employer_users')->insert([
+        'employer_id' => $this->employer->id,
+        'user_id' => $user->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $payload = [
+        'intitule' => 'Soudeur industriel',
+        'secteur' => 'mines_energie',
+        'region_code' => 'agadez',
+        'type_contrat' => 'cdi',
+        'niveau_etudes' => 'cap_bep',
+        'nombre_postes' => 2,
+        'experience' => '1_3_ans',
+        'competences' => 'Soudure a l\'arc, Lecture de plans',
+    ];
+
+    // The form has always marked the description required; only the API
+    // did not, so an offer could be filed with nothing to read.
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/offers', $payload)
+        ->assertStatus(422);
+
+    $reference = $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/offers', $payload + [
+            'description' => 'Soudure sur chantier et lecture de plans.',
+        ])
+        ->assertCreated()
+        ->json('data.id');
+
+    $offer = JobOffer::where('reference', $reference)->firstOrFail();
+
+    // The skills carry 40% of the matching score, and were dropped.
+    expect($offer->skills->pluck('nom')->sort()->values()->all())
+        ->toBe(['Lecture de plans', "Soudure a l'arc"]);
+});

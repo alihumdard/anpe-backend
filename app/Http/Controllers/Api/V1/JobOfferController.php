@@ -118,7 +118,10 @@ class JobOfferController extends Controller
             'salaire_min' => ['nullable', 'integer', 'min:0'],
             'salaire_max' => ['nullable', 'integer', 'min:0', 'gte:salaire_min'],
             'experience' => ['nullable', 'string', 'max:32'],
-            'description' => ['nullable', 'string'],
+            // An offer job seekers will read needs a description, and the
+            // form has always asked for one: only the API did not.
+            'description' => ['required', 'string'],
+            'competences' => ['nullable', 'string', 'max:1000'],
             'missions' => ['nullable', 'array'],
             'profil_recherche' => ['nullable', 'array'],
             'date_limite' => ['nullable', 'date', 'after:today'],
@@ -151,10 +154,63 @@ class JobOfferController extends Controller
             'date_limite' => $data['date_limite'] ?? null,
         ]);
 
+        // The skills an offer requires carry 40% of the matching score
+        // (§9.3). They were accepted by the form and dropped here, so a
+        // new offer could never match anyone.
+        $this->syncSkills($offer, $data['competences'] ?? null);
+
         return response()->json(
             ['data' => new JobOfferResource($this->reload($offer))],
             201,
         );
+    }
+
+    /**
+     * Stores the skills an offer asks for, as the form sends them.
+     *
+     * A comma-separated line, since that is how an employer writes them;
+     * each is matched to the reference list where it exists, so the
+     * matching engine can score on a known skill rather than free text.
+     */
+    private function syncSkills(JobOffer $offer, ?string $competences): void
+    {
+        if ($competences === null) {
+            return;
+        }
+
+        $names = collect(explode(',', $competences))
+            ->map(fn (string $name) => trim($name))
+            ->filter()
+            ->unique()
+            ->values();
+
+        DB::table('job_offer_skills')->where('job_offer_id', $offer->id)->delete();
+
+        foreach ($names as $name) {
+            $skillId = DB::table('skills')
+                ->whereRaw('lower(nom) = ?', [mb_strtolower($name)])
+                ->value('id');
+
+            // A skill the reference list does not hold is added to it.
+            // The matching engine reads the offer's skills through the
+            // list (§9.3), so one left outside it would score nothing,
+            // and the list is meant to grow from what is actually asked
+            // for — an administrator renames or merges entries later.
+            $skillId ??= DB::table('skills')->insertGetId([
+                'nom' => $name,
+                'sector_id' => $offer->sector_id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('job_offer_skills')->insert([
+                'job_offer_id' => $offer->id,
+                'skill_id' => $skillId,
+                'nom' => $name,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
     }
 
     public function update(Request $request, string $reference): JsonResponse
