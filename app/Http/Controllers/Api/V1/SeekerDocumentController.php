@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\JobSeeker;
 use App\Models\SeekerDocument;
+use App\Services\AuditTrail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -88,6 +89,61 @@ class SeekerDocumentController extends Controller
         return response()->json(null, 204);
     }
 
+    /**
+     * A counsellor accepts or refuses a filed document.
+     *
+     * The seeker files it; only staff rule on it — a holder marking
+     * their own papers verified would make the status meaningless. A
+     * refusal carries its reason, as every refusal on the platform
+     * does, because the seeker is told it and has to act on it.
+     */
+    public function decide(Request $request, string $identifier, string $id): JsonResponse
+    {
+        $seeker = JobSeeker::where('identifiant_anpe', $identifier)->firstOrFail();
+
+        $user = $request->user();
+        abort_if(
+            $user === null || in_array($user->role, ['demandeur', 'employeur'], true),
+            403,
+            "Seul un agent de l'ANPE peut statuer sur une piece.",
+        );
+
+        $data = $request->validate([
+            'statut' => ['required', 'string', 'in:verifie,rejete'],
+            'motif' => ['required_if:statut,rejete', 'nullable', 'string', 'max:1000'],
+        ]);
+
+        $document = SeekerDocument::where('job_seeker_id', $seeker->id)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $before = $document->statut;
+
+        $document->update([
+            'statut' => $data['statut'],
+            // The reason belongs to a refusal; accepting clears the one
+            // a previous refusal left behind.
+            'motif' => $data['statut'] === 'rejete' ? $data['motif'] : null,
+        ]);
+
+        AuditTrail::record(
+            $request,
+            action: 'document.' . $data['statut'],
+            module: 'identite',
+            entite: $seeker->identifiant_anpe . '/' . $document->type,
+            avant: ['statut' => $before],
+            apres: [
+                'statut' => $data['statut'],
+                'motif' => $data['motif'] ?? null,
+            ],
+            criticite: $data['statut'] === 'rejete'
+                ? AuditTrail::MEDIUM
+                : AuditTrail::LOW,
+        );
+
+        return response()->json(['data' => $this->present($document->fresh())]);
+    }
+
     /** Streams the stored file back to a caller allowed to see it. */
     public function download(Request $request, string $identifier, string $id)
     {
@@ -130,6 +186,9 @@ class SeekerDocumentController extends Controller
             'fichier' => $document->fichier,
             'date_ajout' => $document->created_at?->toIso8601String(),
             'statut' => $document->statut,
+            // Why a document was refused, so the seeker knows what to
+            // put right rather than filing the same paper again.
+            'motif' => $document->motif,
             'taille_ko' => (int) $document->taille_ko,
         ];
     }

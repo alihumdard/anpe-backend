@@ -284,6 +284,10 @@ Route::prefix('v1')->group(function () {
         Route::post('/job-seekers/{identifier}/documents', [SeekerDocumentController::class, 'store']);
         Route::get('/job-seekers/{identifier}/documents/{id}/fichier', [SeekerDocumentController::class, 'download']);
         Route::delete('/job-seekers/{identifier}/documents/{id}', [SeekerDocumentController::class, 'destroy']);
+        // Ruling on a filed document is a counsellor's act; the method
+        // refuses a seeker acting on their own papers.
+        Route::patch('/job-seekers/{identifier}/documents/{id}', [SeekerDocumentController::class, 'decide'])
+            ->middleware('permission:valider_comptes');
 
         Route::get('/employers', [EmployerController::class, 'index'])->middleware('permission:valider_comptes');
         Route::get('/employers/{identifier}/dashboard', [EmployerController::class, 'dashboard']);

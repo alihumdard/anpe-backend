@@ -144,7 +144,7 @@ class ValidationController extends Controller
 
     private function seekers(?int $regionId)
     {
-        return JobSeeker::with(['user', 'region'])
+        return JobSeeker::with(['user', 'region', 'documents'])
             ->whereHas('user', fn ($q) => $q->where('statut', 'en_attente'))
             ->when($regionId, fn ($q) => $q->where('region_id', $regionId))
             ->get()
@@ -157,7 +157,20 @@ class ValidationController extends Controller
                 'date_demande' => $seeker->created_at?->toIso8601String(),
                 'attente_jours' => (int) $seeker->created_at?->diffInDays(now()),
                 'email_confirme' => $seeker->user?->email_verified_at !== null,
-                'documents' => [],
+                // The papers the counsellor is deciding on. They were an
+                // empty array, so the panel's documents section never
+                // appeared and nobody could rule on a filed document at
+                // all.
+                'documents' => $seeker->documents
+                    ->map(fn ($document) => [
+                        'id' => (string) $document->id,
+                        'type' => $document->type,
+                        'fichier' => $document->fichier,
+                        'statut' => $document->statut,
+                        'motif' => $document->motif,
+                    ])
+                    ->values()
+                    ->all(),
             ]);
     }
 

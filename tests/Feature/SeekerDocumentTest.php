@@ -237,3 +237,99 @@ it('keeps the employer listing away from a job seeker', function () {
         ->getJson('/api/v1/employers')
         ->assertForbidden();
 });
+
+it('lets a counsellor verify a filed document', function () {
+    $seeker = makeFiler();
+
+    $document = SeekerDocument::create([
+        'job_seeker_id' => $seeker->id,
+        'type' => 'piece_identite',
+        'fichier' => 'cni.pdf',
+        'chemin' => 'documents/cni.pdf',
+        'taille_ko' => 120,
+        'statut' => 'en_attente',
+    ]);
+
+    $this->actingAs($this->agent, 'sanctum')
+        ->patchJson(
+            "/api/v1/job-seekers/{$seeker->identifiant_anpe}/documents/{$document->id}",
+            ['statut' => 'verifie'],
+        )
+        ->assertOk()
+        ->assertJsonPath('data.statut', 'verifie');
+
+    expect($document->fresh()->statut)->toBe('verifie');
+});
+
+it('requires a reason to refuse a document', function () {
+    $seeker = makeFiler();
+
+    $document = SeekerDocument::create([
+        'job_seeker_id' => $seeker->id,
+        'type' => 'diplome',
+        'fichier' => 'diplome.pdf',
+        'chemin' => 'documents/diplome.pdf',
+        'taille_ko' => 90,
+        'statut' => 'en_attente',
+    ]);
+
+    $url = "/api/v1/job-seekers/{$seeker->identifiant_anpe}/documents/{$document->id}";
+
+    // A refusal the seeker cannot act on is no use to them.
+    $this->actingAs($this->agent, 'sanctum')
+        ->patchJson($url, ['statut' => 'rejete'])
+        ->assertStatus(422);
+
+    $this->actingAs($this->agent, 'sanctum')
+        ->patchJson($url, ['statut' => 'rejete', 'motif' => 'Document illisible.'])
+        ->assertOk()
+        ->assertJsonPath('data.motif', 'Document illisible.');
+
+    expect($document->fresh()->statut)->toBe('rejete');
+});
+
+it('refuses a seeker ruling on their own documents', function () {
+    $seeker = makeFiler();
+
+    $document = SeekerDocument::create([
+        'job_seeker_id' => $seeker->id,
+        'type' => 'piece_identite',
+        'fichier' => 'cni.pdf',
+        'chemin' => 'documents/cni.pdf',
+        'taille_ko' => 120,
+        'statut' => 'en_attente',
+    ]);
+
+    // Otherwise the status says nothing: anyone could mark their own
+    // papers verified.
+    $this->actingAs($seeker->user, 'sanctum')
+        ->patchJson(
+            "/api/v1/job-seekers/{$seeker->identifiant_anpe}/documents/{$document->id}",
+            ['statut' => 'verifie'],
+        )
+        ->assertForbidden();
+
+    expect($document->fresh()->statut)->toBe('en_attente');
+});
+
+it('clears the reason when a refused document is later accepted', function () {
+    $seeker = makeFiler();
+
+    $document = SeekerDocument::create([
+        'job_seeker_id' => $seeker->id,
+        'type' => 'diplome',
+        'fichier' => 'diplome.pdf',
+        'chemin' => 'documents/diplome.pdf',
+        'taille_ko' => 90,
+        'statut' => 'rejete',
+        'motif' => 'Document illisible.',
+    ]);
+
+    $this->actingAs($this->agent, 'sanctum')
+        ->patchJson(
+            "/api/v1/job-seekers/{$seeker->identifiant_anpe}/documents/{$document->id}",
+            ['statut' => 'verifie'],
+        )
+        ->assertOk()
+        ->assertJsonPath('data.motif', null);
+});
