@@ -20,7 +20,7 @@ class MatchingService
     {
         $weights = DB::table('matching_weights')->pluck('poids', 'critere');
 
-        $detail = [
+        $points = [
             'competences' => $this->competences($seeker, $offer, (int) ($weights['competences'] ?? 0)),
             'experience' => $this->experience($seeker, $offer, (int) ($weights['experience'] ?? 0)),
             'localisation' => $this->localisation($seeker, $offer, (int) ($weights['localisation'] ?? 0)),
@@ -28,7 +28,18 @@ class MatchingService
             'disponibilite' => $this->disponibilite($seeker, (int) ($weights['disponibilite'] ?? 0)),
         ];
 
-        return ['score' => array_sum($detail), 'detail' => $detail];
+        // Each criterion carries what it scored and what it was worth.
+        // The points alone do not say whether 7 out of a possible 15 is
+        // a near miss or a failure, and the screens read both.
+        $detail = [];
+        foreach ($points as $criterion => $obtenu) {
+            $detail[$criterion] = [
+                'obtenu' => $obtenu,
+                'total' => (int) ($weights[$criterion] ?? 0),
+            ];
+        }
+
+        return ['score' => array_sum($points), 'detail' => $detail];
     }
 
     /** Shared skills, as a proportion of what the offer asks for. */

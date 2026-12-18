@@ -92,7 +92,7 @@ it('awards a perfect score when everything matches', function () {
 
     // Same skills, same region, equal experience and diploma, available now.
     expect($result['score'])->toBe(100);
-    expect(array_sum($result['detail']))->toBe(100);
+    expect(array_sum(array_column($result['detail'], 'obtenu')))->toBe(100);
 });
 
 it('never exceeds the configured total', function () {
@@ -103,7 +103,10 @@ it('never exceeds the configured total', function () {
 
     // The weights total 100, so no combination may score above it.
     expect($result['score'])->toBeLessThanOrEqual(100);
-    expect($result['detail']['competences'])->toBeLessThanOrEqual(40);
+    expect($result['detail']['competences']['obtenu'])->toBeLessThanOrEqual(40);
+    // And each criterion says what it was worth, which is what the
+    // screens need to show "20 / 40" rather than a bare 20.
+    expect($result['detail']['competences']['total'])->toBe(40);
 });
 
 it('scores an offer in another region lower than one at home', function () {
@@ -135,8 +138,9 @@ it('follows the weights an administrator changes', function () {
 
     $after = app(MatchingService::class)->score($this->seeker, $offer);
 
-    expect($after['detail']['localisation'])->toBe(100);
-    expect($after['detail']['competences'])->toBe(0);
+    expect($after['detail']['localisation']['obtenu'])->toBe(100);
+    expect($after['detail']['localisation']['total'])->toBe(100);
+    expect($after['detail']['competences']['obtenu'])->toBe(0);
     expect($after)->not->toBe($before);
 });
 

@@ -72,9 +72,11 @@ class ApplicationController extends Controller
             'job_seeker_id' => $seeker->id,
             'statut' => 'recue',
             'score' => $score['score'] ?? null,
-            'score_detail' => isset($score['detail'])
-                ? json_encode($score['detail'])
-                : null,
+            // The model casts this column to array, so the array goes in
+            // as it is: encoding it here stored a JSON string inside the
+            // JSON column, and the screens read a string where they
+            // expected the breakdown.
+            'score_detail' => $score['detail'] ?? null,
             'date_candidature' => now(),
         ]);
 
