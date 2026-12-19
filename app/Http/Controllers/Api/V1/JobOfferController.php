@@ -217,6 +217,10 @@ class JobOfferController extends Controller
     {
         $offer = JobOffer::where('reference', $reference)->firstOrFail();
 
+        // The route carried auth:sanctum alone, so any signed-in account
+        // could rewrite any employer's offer.
+        $this->authoriseOwnership($request, $offer);
+
         $data = $request->validate([
             'intitule' => ['sometimes', 'string', 'max:255'],
             'lieu' => ['sometimes', 'nullable', 'string', 'max:255'],
@@ -246,6 +250,20 @@ class JobOfferController extends Controller
         ]);
 
         $offer = JobOffer::where('reference', $reference)->firstOrFail();
+
+        $this->authoriseOwnership($request, $offer);
+
+        // Publishing and refusing are the agency's call — §6.2 puts an
+        // offer in front of a conseiller before it goes public. An
+        // employer may withdraw their own offer or return it to draft,
+        // which is what the screens actually offer them.
+        if (in_array($request->user()?->role, ['employeur'], true)) {
+            abort_unless(
+                in_array($data['statut'], ['brouillon', 'archivee', 'en_attente'], true),
+                403,
+                "La publication d'une offre releve d'un conseiller ANPE.",
+            );
+        }
 
         $before = $offer->statut;
 
@@ -279,6 +297,38 @@ class JobOfferController extends Controller
         ]);
 
         return response()->json(['data' => new JobOfferResource($this->reload($offer))]);
+    }
+
+    /**
+     * Who may act on an offer.
+     *
+     * The employer that published it, through the employer_users pivot
+     * that /me/employer reads, and staff. A job seeker never may.
+     */
+    private function authoriseOwnership(Request $request, JobOffer $offer): void
+    {
+        $user = $request->user();
+        abort_if($user === null, 403, 'Action non autorisee.');
+
+        if ($user->role === 'employeur') {
+            $employerIds = DB::table('employer_users')
+                ->where('user_id', $user->id)
+                ->pluck('employer_id');
+
+            abort_unless(
+                $employerIds->contains($offer->employer_id),
+                403,
+                "Cette offre n'est pas la votre.",
+            );
+
+            return;
+        }
+
+        abort_if(
+            $user->role === 'demandeur',
+            403,
+            "Un demandeur d'emploi ne peut pas modifier une offre.",
+        );
     }
 
     // ------------------------------------------------------------- helpers
