@@ -245,7 +245,12 @@ class JobOfferController extends Controller
     public function changeStatus(Request $request, string $reference): JsonResponse
     {
         $data = $request->validate([
-            'statut' => ['required', 'string', 'in:brouillon,en_attente,publiee,rejetee,archivee'],
+            // The six of §9.1, plus 'rejetee' for an offer a conseiller
+            // refuses. 'suspendue' and 'cloturee' were missing, so an
+            // employer could not hide a post temporarily or close one
+            // whose recruitment had finished.
+            'statut' => ['required', 'string',
+                'in:brouillon,en_attente,publiee,suspendue,cloturee,rejetee,archivee'],
             'motif' => ['required_if:statut,rejetee', 'nullable', 'string', 'max:1000'],
         ]);
 
@@ -258,8 +263,13 @@ class JobOfferController extends Controller
         // employer may withdraw their own offer or return it to draft,
         // which is what the screens actually offer them.
         if (in_array($request->user()?->role, ['employeur'], true)) {
+            // §9.1: the employer prepares, submits, suspends, closes
+            // and archives. Publishing and refusing stay with the
+            // conseiller.
             abort_unless(
-                in_array($data['statut'], ['brouillon', 'archivee', 'en_attente'], true),
+                in_array($data['statut'], [
+                    'brouillon', 'en_attente', 'suspendue', 'cloturee', 'archivee',
+                ], true),
                 403,
                 "La publication d'une offre releve d'un conseiller ANPE.",
             );

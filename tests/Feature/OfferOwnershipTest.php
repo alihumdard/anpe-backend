@@ -125,3 +125,15 @@ it('refuses a job seeker changing an offer status', function () {
         ->patchJson('/api/v1/offers/OE-2026-00001/status', ['statut' => 'archivee'])
         ->assertForbidden();
 });
+
+it('lets the employer suspend and close their own offer', function () {
+    $this->actingAs($this->ownerUser)
+        ->patchJson('/api/v1/offers/OE-2026-00001/status', ['statut' => 'suspendue'])
+        ->assertOk();
+    expect($this->offer->fresh()->statut)->toBe('suspendue');
+
+    $this->actingAs($this->ownerUser)
+        ->patchJson('/api/v1/offers/OE-2026-00001/status', ['statut' => 'cloturee'])
+        ->assertOk();
+    expect($this->offer->fresh()->statut)->toBe('cloturee');
+});
