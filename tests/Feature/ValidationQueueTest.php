@@ -111,3 +111,32 @@ it('requires a reason to refuse', function () {
 
     expect($seeker->user->fresh()->statut)->toBe('en_attente');
 });
+
+it('issues the ANPE card when the account is validated', function () {
+    // §9.4: the card is created at validation, not on request.
+    $seeker = pendingSeeker(true);
+
+    expect(App\Models\AnpeCard::where('job_seeker_id', $seeker->id)->count())->toBe(0);
+
+    $this->actingAs($this->conseiller)
+        ->patchJson('/api/v1/validation/'.$seeker->identifiant_anpe, ['decision' => 'valide'])
+        ->assertOk();
+
+    $card = App\Models\AnpeCard::where('job_seeker_id', $seeker->id)->first();
+
+    expect($card)->not->toBeNull()
+        ->and($card->statut)->toBe('active')
+        ->and($card->numero)->toBe($seeker->identifiant_anpe)
+        ->and($card->qr_token)->not->toBeEmpty();
+});
+
+it('issues no card when the account is refused', function () {
+    $seeker = pendingSeeker(true);
+
+    $this->actingAs($this->conseiller)
+        ->patchJson('/api/v1/validation/'.$seeker->identifiant_anpe,
+            ['decision' => 'rejete', 'motif' => 'Dossier incomplet.'])
+        ->assertOk();
+
+    expect(App\Models\AnpeCard::where('job_seeker_id', $seeker->id)->count())->toBe(0);
+});

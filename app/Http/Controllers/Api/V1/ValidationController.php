@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employer;
 use App\Models\JobOffer;
 use App\Models\JobSeeker;
+use App\Services\CardIssuer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ValidationController extends Controller
 {
+    public function __construct(private readonly CardIssuer $cards) {}
+
     public function index(Request $request): JsonResponse
     {
         $regionId = $request->user()?->region_id;
@@ -115,6 +118,15 @@ class ValidationController extends Controller
             $model->update(['statut' => $statut]);
         } else {
             $model->user?->update(['statut' => $statut]);
+
+            // §9.4: validating a seeker's account is what creates
+            // their ANPE identifier and signed QR card. It had been
+            // left to a button on the seeker's own screen, so a
+            // validated file carried no card until its holder
+            // thought to ask for one.
+            if ($statut === 'valide') {
+                $this->cards->issue($model->fresh('user'), $request->user(), $request->ip());
+            }
         }
 
         DB::table('audit_logs')->insert([

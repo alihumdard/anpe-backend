@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\AnpeCard;
 use App\Models\JobSeeker;
+use App\Services\CardIssuer;
 use App\Services\DocumentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,9 +20,10 @@ use Illuminate\Support\Facades\DB;
  */
 class CardController extends Controller
 {
-    public function __construct(private readonly DocumentService $documents)
-    {
-    }
+    public function __construct(
+        private readonly DocumentService $documents,
+        private readonly CardIssuer $issuer,
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -98,55 +100,13 @@ class CardController extends Controller
 
         abort_if($existing !== null, 422, 'Ce demandeur possede deja une carte active.');
 
-        $card = DB::transaction(function () use ($seeker, $request) {
-            $card = AnpeCard::create([
-                'job_seeker_id' => $seeker->id,
-                'numero' => $seeker->identifiant_anpe,
-                'qr_token' => $this->documents->mintToken('carte_anpe', $seeker->id),
-                'statut' => 'active',
-                'date_emission' => now()->toDateString(),
-                'date_expiration' => now()
-                    ->addMonths((int) config('anpe.carte_validite_mois', 12))
-                    ->toDateString(),
-            ]);
+        // The issuing itself lives in a service, because validating an
+        // account issues a card too and the two must produce the same
+        // card — §9.4 puts the card at validation; this endpoint stays
+        // for re-issuing one that was lost.
+        $card = $this->issuer->issue($seeker, $request->user(), $request->ip());
 
-            $parts = preg_split('/\s+/', trim((string) $seeker->user?->name)) ?: [];
-
-            $document = $this->documents->generate('carte_anpe', [
-                'numero' => $card->numero,
-                'titulaire' => $seeker->user?->name ?? '',
-                'date_naissance' => $seeker->date_naissance?->format('d/m/Y') ?? '',
-                'region' => $seeker->region?->nom ?? '',
-                'qualification' => $seeker->qualificationLevel?->nom ?? '',
-                'date_emission' => $card->date_emission->format('d/m/Y'),
-                'date_expiration' => $card->date_expiration->format('d/m/Y'),
-            ]);
-
-            // The PDF's own token is the one the public page resolves, so the
-            // card carries it rather than the one minted above.
-            $card->update([
-                'qr_token' => $document['qr_token'],
-                'pdf_chemin' => $document['chemin'],
-            ]);
-
-            DB::table('audit_logs')->insert([
-                'user_id' => $request->user()?->id,
-                'utilisateur' => $request->user()?->name,
-                'role' => $request->user()?->role,
-                'action' => 'carte.emission',
-                'module' => 'cartes',
-                'entite' => $card->numero,
-                'valeurs_apres' => json_encode(['statut' => 'active']),
-                'adresse_ip' => $request->ip(),
-                'criticite' => 'moyenne',
-                'effectue_at' => now(),
-                'created_at' => now(),
-            ]);
-
-            unset($parts);
-
-            return $card;
-        });
+        abort_if($card === null, 422, 'Le compte du demandeur n est pas encore valide.');
 
         return response()->json(
             ['data' => $this->present($card->load(['jobSeeker.user', 'jobSeeker.region']))],
