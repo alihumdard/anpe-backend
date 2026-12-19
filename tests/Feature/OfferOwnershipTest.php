@@ -137,3 +137,19 @@ it('lets the employer suspend and close their own offer', function () {
         ->assertOk();
     expect($this->offer->fresh()->statut)->toBe('cloturee');
 });
+
+it('does not let the employer republish a suspended offer', function () {
+    // §9.1 gives "publiée" to the conseiller. The employer sends it
+    // back for review instead.
+    $this->offer->update(['statut' => 'suspendue']);
+
+    $this->actingAs($this->ownerUser)
+        ->patchJson('/api/v1/offers/OE-2026-00001/status', ['statut' => 'publiee'])
+        ->assertForbidden();
+
+    $this->actingAs($this->ownerUser)
+        ->patchJson('/api/v1/offers/OE-2026-00001/status', ['statut' => 'en_attente'])
+        ->assertOk();
+
+    expect($this->offer->fresh()->statut)->toBe('en_attente');
+});
