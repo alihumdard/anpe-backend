@@ -195,7 +195,15 @@ class ApplicationController extends Controller
             'entretien.type' => ['required_with:entretien', 'in:presentiel,visioconference'],
         ]);
 
-        $application = Application::where('reference', $reference)->firstOrFail();
+        $application = Application::with('jobOffer.employer')
+            ->where('reference', $reference)
+            ->firstOrFail();
+
+        // Only the employer whose offer this is, or a member of staff,
+        // rules on a candidature. The route carried auth:sanctum alone,
+        // which let any signed-in account — the applicant included —
+        // move their own application to 'retenue'.
+        $this->authoriseDecision($request, $application);
 
         DB::transaction(function () use ($application, $data, $request) {
             $application->update(array_filter([
@@ -218,5 +226,41 @@ class ApplicationController extends Controller
         return response()->json([
             'data' => new ApplicationResource($application->load(self::RELATIONS)),
         ]);
+    }
+
+    /**
+     * Who may move a candidature along.
+     *
+     * The employer that published the offer, and staff. A job seeker
+     * never may — not even on their own application, which is the case
+     * the missing check actually exposed.
+     */
+    private function authoriseDecision(Request $request, Application $application): void
+    {
+        $user = $request->user();
+        abort_if($user === null, 403, 'Action non autorisee.');
+
+        if ($user->role === 'employeur') {
+            // An account reaches its company through employer_users,
+            // the same pivot /me/employer reads; employers carry no
+            // user_id of their own.
+            $employerIds = DB::table('employer_users')
+                ->where('user_id', $user->id)
+                ->pluck('employer_id');
+
+            abort_unless(
+                $employerIds->contains($application->jobOffer?->employer_id),
+                403,
+                "Cette candidature ne concerne pas vos offres.",
+            );
+
+            return;
+        }
+
+        abort_if(
+            $user->role === 'demandeur',
+            403,
+            'Un demandeur ne peut pas modifier le statut de sa candidature.',
+        );
     }
 }
