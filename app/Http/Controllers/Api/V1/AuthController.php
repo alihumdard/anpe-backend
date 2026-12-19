@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Sector;
+use App\Models\Employer;
 use App\Models\JobSeeker;
 use App\Models\Region;
 use App\Models\User;
@@ -102,6 +104,15 @@ class AuthController extends Controller
             'password' => self::PASSWORD_RULES,
             'region_code' => ['required', 'string', 'exists:regions,code'],
             'role' => ['required', 'in:demandeur,employeur'],
+
+            // An employer registers a company, not just a person. These
+            // were collected by the form and thrown away: every employer
+            // who signed up ended with no company at all, and their
+            // workspace had nothing to scope itself to.
+            'raison_sociale' => ['required_if:role,employeur', 'string', 'max:255'],
+            'rccm' => ['required_if:role,employeur', 'string', 'max:60'],
+            'nif' => ['required_if:role,employeur', 'string', 'max:60'],
+            'secteur' => ['required_if:role,employeur', 'string', 'exists:sectors,code'],
         ]);
 
         $regionId = Region::where('code', $data['region_code'])->value('id');
@@ -123,6 +134,26 @@ class AuthController extends Controller
                     'identifiant_anpe' => $this->nextSeekerIdentifier(),
                     'region_id' => $regionId,
                     'completude' => 20,
+                ]);
+            } else {
+                $employer = Employer::create([
+                    'identifiant_employeur' => $this->nextEmployerIdentifier(),
+                    'raison_sociale' => $data['raison_sociale'],
+                    'rccm' => $data['rccm'],
+                    'nif' => $data['nif'],
+                    'sector_id' => Sector::where('code', $data['secteur'])->value('id'),
+                    'region_id' => $regionId,
+                    'telephone' => $data['telephone'] ?? null,
+                    'statut' => 'en_attente',
+                ]);
+
+                // The account reaches its company through this pivot,
+                // which is what /me/employer reads.
+                DB::table('employer_users')->insert([
+                    'employer_id' => $employer->id,
+                    'user_id' => $user->id,
+                    'created_at' => now(),
+                    'updated_at' => now(),
                 ]);
             }
 
@@ -260,6 +291,22 @@ class AuthController extends Controller
             'bureau' => $user->office?->nom,
             'publicId' => $seeker?->identifiant_anpe ?? $employer,
         ];
+    }
+
+    private function nextEmployerIdentifier(): string
+    {
+        $year = now()->year;
+        $prefix = sprintf('EMP-NE-%d-', $year);
+
+        $highest = Employer::where('identifiant_employeur', 'like', $prefix.'%')
+            ->orderByDesc('identifiant_employeur')
+            ->value('identifiant_employeur');
+
+        $next = $highest
+            ? ((int) substr($highest, strlen($prefix))) + 1
+            : 1;
+
+        return $prefix.sprintf('%05d', $next);
     }
 
     private function nextSeekerIdentifier(): string
