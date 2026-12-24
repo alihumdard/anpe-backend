@@ -189,11 +189,22 @@ class DocumentService
             'carte_anpe' => 'CA',
         };
         $year = now()->year;
-        $count = DB::table('generated_documents')
-            ->where('type', $type)
-            ->whereYear('genere_at', $year)
-            ->count();
+        $stem = sprintf('ANPE/%s/%d/', $prefix, $year);
 
-        return sprintf('ANPE/%s/%d/%05d', $prefix, $year, $count + 1);
+        // The highest number already issued, not how many rows there are.
+        // Counting rows repeats a reference as soon as one is deleted: with
+        // 00001 gone, eight cards numbered up to 00009 gave a count of 8 and
+        // the next card collided with 00009, which is a unique column. The
+        // number must only ever go up, so take it from the last reference.
+        $highest = DB::table('generated_documents')
+            ->where('type', $type)
+            ->where('reference', 'like', $stem.'%')
+            ->max('reference');
+
+        $next = $highest === null
+            ? 1
+            : ((int) substr($highest, strlen($stem))) + 1;
+
+        return $stem.sprintf('%05d', $next);
     }
 }

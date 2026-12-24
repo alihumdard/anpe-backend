@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\ReferenceDataController;
 use App\Http\Controllers\Api\V1\StaffAccountController;
 use App\Http\Controllers\Api\V1\SupervisionController;
 use App\Http\Controllers\Api\V1\VisaController;
+use App\Http\Controllers\Api\V1\VisaDocumentController;
 use App\Http\Controllers\Api\V1\CvController;
 use App\Http\Controllers\Api\V1\EmployerController;
 use App\Http\Controllers\Api\V1\JobOfferController;
@@ -357,6 +358,15 @@ Route::prefix('v1')->group(function () {
         Route::get('/visas', [VisaController::class, 'index']);
         Route::post('/visas', [VisaController::class, 'store']);
         Route::patch('/visas/{reference}/actions', [VisaController::class, 'act']);
+
+        // The pieces filed against a file — the §9.5 step 2 control.
+        // These sit before the {reference} route so "documents" is not
+        // swallowed as a reference.
+        Route::get('/visas/{reference}/documents', [VisaDocumentController::class, 'index']);
+        Route::post('/visas/{reference}/documents', [VisaDocumentController::class, 'store']);
+        Route::get('/visas/{reference}/documents/{id}/download', [VisaDocumentController::class, 'download']);
+        Route::patch('/visas/{reference}/documents/{id}', [VisaDocumentController::class, 'decide']);
+
         Route::get('/visas/{reference}', [VisaController::class, 'show']);
     });
 

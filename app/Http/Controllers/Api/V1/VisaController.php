@@ -242,8 +242,18 @@ class VisaController extends Controller
     private function nextReference(): string
     {
         $year = now()->year;
-        $count = VisaApplication::whereYear('created_at', $year)->count();
+        $stem = sprintf('VT-%d-', $year);
 
-        return sprintf('VT-%d-%05d', $year, $count + 1);
+        // The highest number already issued, not how many rows there are:
+        // counting repeats a reference as soon as one file is deleted, and
+        // the column is unique, so the next deposit would be refused.
+        $highest = VisaApplication::where('reference', 'like', $stem.'%')
+            ->max('reference');
+
+        $next = $highest === null
+            ? 1
+            : ((int) substr($highest, strlen($stem))) + 1;
+
+        return $stem.sprintf('%05d', $next);
     }
 }
