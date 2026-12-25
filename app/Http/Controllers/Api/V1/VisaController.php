@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\VisaApplicationResource;
 use App\Models\VisaApplication;
 use App\Models\VisaWorkflowStep;
+use App\Services\ActivityLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -214,6 +215,14 @@ class VisaController extends Controller
                     'statut' => $data['action'] === 'rejeter' ? 'rejete' : 'complement_demande',
                 ]);
             }
+
+            // §10 counts visa files handled per agent.
+            ActivityLog::record(
+                $request,
+                ActivityLog::VISA_HANDLING,
+                'Dossier de visa : ' . $data['action'],
+                $file->reference . ' / ' . $step->libelle,
+            );
 
             DB::table('audit_logs')->insert([
                 'user_id' => $request->user()?->id,

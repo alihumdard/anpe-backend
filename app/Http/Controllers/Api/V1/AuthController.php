@@ -65,6 +65,21 @@ class AuthController extends Controller
             'heure_connexion' => now(),
         ])->save();
 
+        // §10, "presence au poste": the hours are kept as history, not only
+        // as the last pair on the user, so a director can see the days
+        // behind today. Staff only — a job seeker signing in is not
+        // attendance, and counting it would bury the agents.
+        if (! in_array($user->role, ['demandeur', 'employeur'], true)) {
+            DB::table('login_sessions')->insert([
+                'user_id' => $user->id,
+                'adresse_ip' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 255),
+                'connecte_at' => now(),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
         return response()->json([
             'data' => [
                 'token' => $user->createToken('web')->plainTextToken,
@@ -75,8 +90,26 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $request->user()?->currentAccessToken()?->delete();
-        $request->user()?->forceFill(['heure_deconnexion' => now()])->save();
+        $user = $request->user();
+        $user?->currentAccessToken()?->delete();
+        $user?->forceFill(['heure_deconnexion' => now()])->save();
+
+        // Close the session this sign-out ends: the most recent one still
+        // open. A session left open means the agent never signed out, which
+        // is itself worth seeing on the attendance screen.
+        if ($user !== null && ! in_array($user->role, ['demandeur', 'employeur'], true)) {
+            $open = DB::table('login_sessions')
+                ->where('user_id', $user->id)
+                ->whereNull('deconnecte_at')
+                ->orderByDesc('connecte_at')
+                ->value('id');
+
+            if ($open !== null) {
+                DB::table('login_sessions')
+                    ->where('id', $open)
+                    ->update(['deconnecte_at' => now(), 'updated_at' => now()]);
+            }
+        }
 
         return response()->json(['data' => ['message' => 'Déconnecté.']]);
     }

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Employer;
 use App\Models\JobOffer;
 use App\Models\JobSeeker;
+use App\Services\ActivityLog;
 use App\Services\CardIssuer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -128,6 +129,18 @@ class ValidationController extends Controller
                 $this->cards->issue($model->fresh('user'), $request->user(), $request->ip());
             }
         }
+
+        // §10 counts a conseiller's day by what they ruled on. An offer
+        // and an account are counted apart, because the supervision
+        // dashboard reports them as separate figures.
+        ActivityLog::record(
+            $request,
+            $model instanceof JobOffer
+                ? ActivityLog::OFFER_VALIDATION
+                : ActivityLog::ACCOUNT_VALIDATION,
+            $statut === 'valide' ? 'Validation acceptee' : 'Validation refusee',
+            $reference,
+        );
 
         DB::table('audit_logs')->insert([
             'user_id' => $request->user()?->id,

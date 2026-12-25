@@ -22,6 +22,9 @@ class SupervisionController extends Controller
     /** Idle rather than gone: still signed in, but quiet. */
     private const IDLE_MINUTES = 60;
 
+    /** The agency's own zone; stored timestamps are UTC. */
+    private const ZONE = 'Africa/Niamey';
+
     public function summary(Request $request): JsonResponse
     {
         $agents = $this->scopedAgents($request);
@@ -42,13 +45,26 @@ class SupervisionController extends Controller
 
         // Actions per hour across today, so the chart has a row for every
         // hour even where nothing happened.
+        //
+        // Both the hour and the day are read in Niger's zone, not the
+        // application's. Stored timestamps are UTC, and labelling a UTC
+        // hour as local shifts every bar by an hour and drops the start of
+        // the working day off the left of the chart.
+        $zone = self::ZONE;
+
         $perHour = DB::table('user_activity')
-            ->whereDate('effectue_at', $now->toDateString())
-            ->selectRaw("to_char(effectue_at, 'HH24') as heure, count(*) as actions")
+            ->whereRaw("(effectue_at AT TIME ZONE 'UTC' AT TIME ZONE ?)::date = ?", [
+                $zone,
+                $now->copy()->timezone($zone)->toDateString(),
+            ])
+            ->selectRaw(
+                "to_char(effectue_at AT TIME ZONE 'UTC' AT TIME ZONE ?, 'HH24') as heure, count(*) as actions",
+                [$zone],
+            )
             ->groupBy('heure')
             ->pluck('actions', 'heure');
 
-        $hours = collect(range(8, 18))->map(fn ($hour) => [
+        $hours = collect(range(7, 19))->map(fn ($hour) => [
             'heure' => sprintf('%02d:00', $hour),
             'actions' => (int) ($perHour[sprintf('%02d', $hour)] ?? 0),
         ]);
@@ -60,7 +76,9 @@ class SupervisionController extends Controller
                 'inactifs' => $idle,
                 'hors_ligne' => max($total - $online - $idle, 0),
                 'actions_jour' => DB::table('user_activity')
-                    ->whereDate('effectue_at', $now->toDateString())
+                    ->whereRaw("(effectue_at AT TIME ZONE 'UTC' AT TIME ZONE ?)::date = ?", [
+                        $zone, $now->copy()->timezone($zone)->toDateString(),
+                    ])
                     ->count(),
                 'activite_horaire' => $hours,
             ],
@@ -120,11 +138,11 @@ class SupervisionController extends Controller
             ->where('matricule', $matricule)
             ->firstOrFail();
 
-        $today = now()->toDateString();
+        $today = now()->timezone(self::ZONE)->toDateString();
 
         $activities = DB::table('user_activity')
             ->where('user_id', $agent->id)
-            ->whereDate('effectue_at', $today)
+            ->whereRaw("(effectue_at AT TIME ZONE 'UTC' AT TIME ZONE ?)::date = ?", [self::ZONE, $today])
             ->orderBy('effectue_at')
             ->get(['id', 'type', 'libelle', 'detail', 'effectue_at']);
 
@@ -137,7 +155,8 @@ class SupervisionController extends Controller
                 'dossiers_traites' => $this->countToday($agent->id, 'traitement_visa'),
                 'activites' => $activities->map(fn ($row) => [
                     'id' => (string) $row->id,
-                    'heure' => substr((string) $row->effectue_at, 11, 5),
+                    'heure' => \Carbon\Carbon::parse($row->effectue_at, 'UTC')
+                        ->timezone(self::ZONE)->format('H:i'),
                     'type' => $row->type,
                     'libelle' => $row->libelle,
                     'detail' => $row->detail,
@@ -169,7 +188,9 @@ class SupervisionController extends Controller
         return DB::table('user_activity')
             ->where('user_id', $userId)
             ->where('type', $type)
-            ->whereDate('effectue_at', now()->toDateString())
+            ->whereRaw("(effectue_at AT TIME ZONE 'UTC' AT TIME ZONE ?)::date = ?", [
+                self::ZONE, now()->timezone(self::ZONE)->toDateString(),
+            ])
             ->count();
     }
 
@@ -210,7 +231,9 @@ class SupervisionController extends Controller
     {
         return DB::table('user_activity')
             ->where('user_id', $userId)
-            ->whereDate('effectue_at', now()->toDateString())
+            ->whereRaw("(effectue_at AT TIME ZONE 'UTC' AT TIME ZONE ?)::date = ?", [
+                self::ZONE, now()->timezone(self::ZONE)->toDateString(),
+            ])
             ->count();
     }
 }

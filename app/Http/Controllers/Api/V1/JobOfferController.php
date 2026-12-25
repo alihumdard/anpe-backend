@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Services\ActivityLog;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\JobOfferResource;
 use App\Models\ContractType;
@@ -284,6 +285,15 @@ class JobOfferController extends Controller
                 ? ($offer->date_publication ?? now())
                 : $offer->date_publication,
         ]);
+
+        // §10 counts offers ruled on per agent. ActivityLog ignores an
+        // employer moving their own offer, so only staff decisions count.
+        ActivityLog::record(
+            $request,
+            ActivityLog::OFFER_VALIDATION,
+            'Offre : ' . $before . ' -> ' . $data['statut'],
+            $offer->reference,
+        );
 
         // job_offers carries no motif column: the reason for a decision lives
         // in the append-only audit log, which already records the change and
