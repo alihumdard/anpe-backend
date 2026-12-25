@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\V1\CvController;
 use App\Http\Controllers\Api\V1\EmployerController;
 use App\Http\Controllers\Api\V1\JobOfferController;
 use App\Http\Controllers\Api\V1\JobSeekerController;
+use App\Http\Controllers\Api\V1\ExportController;
 use App\Http\Controllers\Api\V1\StatsController;
 use App\Http\Controllers\Api\V1\ValidationController;
 use App\Services\DocumentService;
@@ -295,6 +296,12 @@ Route::prefix('v1')->group(function () {
         Route::get('/employers/{identifier}/users', [EmployerController::class, 'users']);
 
         Route::get('/stats/dashboard', [StatsController::class, 'dashboard'])->middleware('permission:voir_statistiques');
+
+        // §8.2 and §10: every indicator can be taken away as a spreadsheet
+        // or a PDF. Scope follows the dashboard's, so an export can never
+        // show more than the screen it came from.
+        Route::get('/exports/{set}', [ExportController::class, 'index'])
+            ->middleware('permission:voir_statistiques');
     });
 
     /*
